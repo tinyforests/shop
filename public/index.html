@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="en-AU">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Gardener & Son — The Studio Store</title>
+  <meta name="description" content="Objects, books and tools for a life in the garden. The Gardener & Son store at 140 Auburn Road, Hawthorn.">
+  <meta name="robots" content="noindex,nofollow">
+  <meta name="theme-color" content="#3d4535">
+  <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Abril+Fatface&family=Literata:ital,opsz,wght@0,7..72,400;0,7..72,500;1,7..72,400&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css"><script src="config.js"></script><script type="module" src="app.js"></script><script type="module" src="hero.js"></script>
+</head>
+<body>
+  <a class="skip-link" href="#collection">Skip to the collection</a>
+  <div class="preview-bar" id="previewBanner"><span>Store preview</span><span>Browse & try the bag. Payments are not enabled.</span></div>
+  <div class="utility"><span>Auburn Village · Melbourne</span><span>Collect at the studio · $20 Australian postage on books & tools</span></div>
+  <header class="header">
+    <a class="wordmark" href="./" aria-label="Gardener and Son Store home">Gardener & Son<span>THE STUDIO STORE</span></a>
+    <nav aria-label="Main navigation"><a href="#collection" data-category="all">Shop all</a><a href="#collection" data-category="objects">Objects</a><a href="#collection" data-category="books">Books</a><a href="#collection" data-category="tools">Tools</a><a href="#visit">Visit us</a></nav>
+    <button class="bag-button" id="openBag" aria-haspopup="dialog">Bag <span id="bagCount">0</span></button>
+  </header>
+  <main>
+    <section class="hero" aria-labelledby="heroHeading">
+      <div class="hero-copy"><h1 id="heroHeading" class="sr-only">Good things for a life in the garden</h1>
+        <div class="hero-texts">
+          <div class="hero-text is-active" data-hero-text aria-hidden="false"><p class="eyebrow">Gardens. And everything around them.</p><p class="hero-title">Good things<br>for a life<br><em>in the garden.</em></p><p class="hero-description">Objects with a past. Books to get lost in. Tools to put to work. A gathering of the things we keep close at our Auburn Village studio.</p></div>
+          <div class="hero-text" data-hero-text aria-hidden="true"><p class="eyebrow">Objects with a past</p><p class="hero-title">Found once.<br>Kept for<br><em>a long time.</em></p><p class="hero-description">Concrete birds, old pots and weathered things, gathered one at a time. Each piece is here because we would happily keep it in our own garden.</p></div>
+          <div class="hero-text" data-hero-text aria-hidden="true"><p class="eyebrow">Books, tools and objects</p><p class="hero-title">Made to sit<br>among<br><em>the plants.</em></p><p class="hero-description">Gardening books from another age, Japanese steel that lasts a working life, and objects that settle in beside a pond or under a tree.</p></div>
+        </div>
+        <a class="button dark" href="#collection">Explore the store</a><p class="hero-footnote">Selected by Tyson &amp; Natasha</p></div>
+      <div class="hero-image" id="heroSlideshow" role="region" aria-roledescription="carousel" aria-label="From the Heirloom collection">
+        <div class="hero-controls" role="group" aria-label="Photograph controls" hidden>
+          <button type="button" data-hero-toggle aria-label="Pause slideshow">Pause</button>
+          <span class="hero-position" aria-hidden="true">1 / 3</span>
+          <button type="button" data-hero-previous aria-label="Previous photograph">Previous</button>
+          <button type="button" data-hero-next aria-label="Next photograph">Next</button>
+        </div>
+        <figure class="hero-slide is-active" role="group" aria-roledescription="slide" aria-label="1 of 3">
+          <img src="assets/editorial-stork.jpeg" alt="A weathered concrete garden stork among flowers outside an old veranda" fetchpriority="high" width="1122" height="1402">
+        </figure>
+        <figure class="hero-slide" role="group" aria-roledescription="slide" aria-label="2 of 3" aria-hidden="true">
+          <img src="assets/editorial-rooster.jpg" alt="A painted concrete rooster perched on hay in a timber shed" decoding="async" width="1080" height="1350">
+        </figure>
+        <figure class="hero-slide hero-slide-duck" role="group" aria-roledescription="slide" aria-label="3 of 3" aria-hidden="true">
+          <img src="assets/editorial-duck.jpeg" alt="A weathered garden duck beside a pond and flowering plants" decoding="async" width="1122" height="1402">
+        </figure>
+        <p class="hero-caption"><span>From the Heirloom collection</span><span>Objects with a life already lived</span></p>
+        <p class="sr-only" data-hero-announcement role="status" aria-live="polite" aria-atomic="true"></p>
+      </div>
+    </section>
+    <div class="intro-rule"><p>A garden is made of more than plants.</p><a href="https://plantsofplace.com/" target="_blank" rel="noopener">Looking for plants? Visit Plants of Place</a></div>
+    <section class="collection section" id="collection" aria-labelledby="collectionHeading">
+      <div class="section-heading"><div><p class="eyebrow">Gathered at the studio</p><h2 id="collectionHeading">The collection</h2></div><p class="collection-intro">Old and new, useful and unexpected.<br>Find something to make your own.</p></div>
+      <div class="catalogue-toolbar">
+        <div class="filters" role="group" aria-label="Filter collection"><button class="selected" data-filter="all" aria-pressed="true">All things</button><button data-filter="objects" aria-pressed="false">Objects</button><button data-filter="books" aria-pressed="false">Books</button><button data-filter="tools" aria-pressed="false">Tools</button></div>
+        <label class="search"><span class="sr-only">Search the store</span><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="6.5"/><path d="m15 15 5 5"/></svg><input id="search" type="search" placeholder="Find something…" autocomplete="off"></label>
+      </div>
+      <div class="results-toolbar"><p id="resultCount" role="status">Loading the collection…</p><label>Sort by <select id="sort"><option value="curated">Studio selection</option><option value="price-low">Price: low to high</option><option value="price-high">Price: high to low</option><option value="name">Name: A–Z</option></select></label></div>
+      <div class="product-grid" id="productGrid" aria-live="polite"></div>
+      <div class="empty-state" id="emptyState" hidden><h3>No matches this time.</h3><p>Try another title, material or maker.</p><button class="text-button" id="clearSearch">See the whole collection</button></div>
+      <div class="load-more"><button id="loadMore" class="button outline" hidden>Show more things</button><p id="loadedCount"></p></div>
+    </section>
+    <section class="story" aria-labelledby="storyHeading"><figure><img src="assets/editorial-rooster.jpg" alt="A vintage concrete garden rooster in a timber shed" loading="lazy"><figcaption>A piece from the Heirloom collection</figcaption></figure><div class="story-copy"><p class="eyebrow">A new home for Heirloom</p><h2 id="storyHeading">Still full of life.</h2><p>Our Heirloom objects are becoming part of the Gardener & Son store. Weathered concrete, old iron and the occasional creature with a particular expression.</p><p>Alongside them: garden books to return to and tools that earn their place. Things to live with, use and look after.</p><a class="text-button" href="#collection" data-category="objects">Explore the objects</a></div></section>
+    <section class="visit section" id="visit" aria-labelledby="visitHeading"><div><p class="eyebrow">One studio. Plenty to discover.</p><h2 id="visitHeading">Come by Auburn.</h2><p>Hold a tool. Leaf through a book. Meet an object.<br>There are plants here too.</p><a class="button outline" href="https://www.google.com/maps/search/?api=1&query=140+Auburn+Road+Hawthorn+VIC+3122" target="_blank" rel="noopener">Find the studio</a></div><div class="visit-details"><div><h3>Find us</h3><p>140 Auburn Road<br>Hawthorn, Victoria 3122<br>Auburn Village</p></div><div><h3>Collection & postage</h3><p>Collect any order at Auburn.<br>Books & tools: $20 postage per order<br>within Australia.</p></div><div><h3>Get in touch</h3><a href="mailto:hello@gardenerandson.com">hello@gardenerandson.com</a></div><div><h3>For the plants</h3><a href="https://plantsofplace.com/" target="_blank" rel="noopener">Visit Plants of Place</a></div></div></section>
+  </main>
+  <footer><div class="footer-wordmark">Gardener & Son</div><div class="footer-line"><span>Gardens that give back.</span><div><a href="https://www.gardenerandson.com/" target="_blank" rel="noopener">The studio</a><a href="mailto:hello@gardenerandson.com">Contact</a><button class="text-button" id="openDelivery">Collection & delivery</button><a href="customer-care.html#returns">Returns</a><a href="privacy.html">Privacy</a></div><span>© Gardener & Son <span id="year"></span></span></div></footer>
+  <dialog id="productDialog" class="product-dialog" aria-labelledby="productTitle"><button class="close-button" data-close="productDialog" aria-label="Close item details">×</button><div id="productDetail"></div></dialog>
+  <dialog id="bagDialog" class="bag-dialog" aria-labelledby="bagTitle"><div class="dialog-header"><h2 id="bagTitle">Your bag</h2><button class="close-button" data-close="bagDialog" aria-label="Close bag">×</button></div><div id="bagItems"></div><div id="bagFooter"></div></dialog>
+  <dialog id="checkoutDialog" class="checkout-dialog" aria-labelledby="checkoutTitle"><div class="dialog-header"><h2 id="checkoutTitle">Your order</h2><button class="close-button" data-close="checkoutDialog" aria-label="Close order">×</button></div><div id="checkoutBody"></div></dialog>
+  <dialog id="deliveryDialog" class="info-dialog" aria-labelledby="deliveryTitle"><div class="dialog-header"><h2 id="deliveryTitle">Collection & delivery</h2><button class="close-button" data-close="deliveryDialog" aria-label="Close delivery information">×</button></div><h3>Collect at Auburn</h3><p>Collection is free from our studio at 140 Auburn Road, Hawthorn. Collection is by arrangement after we confirm your order is ready. Please wait for confirmation before coming in.</p><h3>Books & tools by post</h3><p>Postage is $20 per order, Australia-wide. We dispatch books and tools within 3 business days. Delivery time after dispatch depends on the carrier and destination.</p><p>If your bag includes a garden object, choose collection or place a separate order for the books and tools you would like posted.</p><h3>Garden objects</h3><p>Collection only. Please contact the studio to discuss an individual object before arranging transport.</p><p><a href="customer-care.html#returns">Read our 14-day returns policy</a>.</p></dialog>
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+</body></html>

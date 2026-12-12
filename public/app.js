@@ -1,0 +1,170 @@
+import {visibleProducts,cleanCart,cartTotals} from './store.mjs';
+import {ATTEMPT_KEY,createAttemptStore,withPaymentLock} from './checkout-recovery.mjs';
+const $=id=>document.getElementById(id);
+const config=window.STORE_CONFIG||{mode:'preview',apiUrl:''};
+const money=c=>new Intl.NumberFormat('en-AU',{style:'currency',currency:'AUD',maximumFractionDigits:c%100?2:0}).format(c/100);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const labels={books:'Books',objects:'Objects',tools:'Tools',studio:'Studio goods'};
+let products=[],category='all',query='',sort='curated',limit=24,cart=[],fulfilment='pickup',ready=false,squareCard=null,squareConfig=null,toastTimer,paymentBusy=false,statusBusy=false,checkoutSnapshot=null;
+const attempts=createAttemptStore({getItem:key=>localStorage.getItem(key),setItem:(key,value)=>localStorage.setItem(key,value),removeItem:key=>localStorage.removeItem(key)});
+function syncSavedCart(){try{const saved=JSON.parse(localStorage.getItem('gs-store-bag-v1')||'[]');cart=Array.isArray(saved)?saved:[];}catch{cart=[]}}
+syncSavedCart();
+const dialogs=['productDialog','bagDialog','checkoutDialog','deliveryDialog'];
+for(const id of dialogs){$(id).addEventListener('click',e=>{if(e.target===$(id)){const r=$(id).getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)$(id).close();}});}
+document.addEventListener('click',e=>{const close=e.target.closest('[data-close]');if(close)$(close.dataset.close).close();const nav=e.target.closest('[data-category]');if(nav){setCategory(nav.dataset.category)}const filter=e.target.closest('[data-filter]');if(filter)setCategory(filter.dataset.filter);});
+$('year').textContent=new Date().getFullYear();
+$('openDelivery').onclick=()=>$('deliveryDialog').showModal();
+$('openBag').onclick=()=>{if(hasPaymentAttempt()){showRecovery();return;}renderBag();$('bagDialog').showModal()};
+$('search').oninput=e=>{query=e.target.value;limit=24;renderProducts()};
+$('sort').onchange=e=>{sort=e.target.value;limit=24;renderProducts()};
+$('loadMore').onclick=()=>{limit+=24;renderProducts()};
+$('clearSearch').onclick=()=>{query='';$('search').value='';setCategory('all')};
+function setCategory(value){category=value;limit=24;document.querySelectorAll('[data-filter]').forEach(b=>{const selected=b.dataset.filter===value;b.classList.toggle('selected',selected);b.setAttribute('aria-pressed',selected)});renderProducts()}
+function titleParts(p){const split=p.name.split(' — ');return {title:split[0],author:split.slice(1).join(' — ')}}
+function safeImage(url){try{const parsed=new URL(url,location.href);return ['http:','https:'].includes(parsed.protocol)?esc(url):''}catch{return ''}}
+function media(p,detail=false){const image=safeImage(p.image_url||'');const {title,author}=titleParts(p);const n=p.name.length%3;
+  return image?`<div class="${detail?'detail-media':'product-media'}"><img src="${image}" alt="${esc(p.name)}" loading="${detail?'eager':'lazy'}"></div>`:`<div class="${detail?'detail-media':'product-media'} type-art ${esc(p.category)} variant-${n}"><span class="plate-top">${p.category==='books'?'THE GARDEN LIBRARY':'GARDENER & SON'}</span><span class="plate-title">${esc(title)}</span>${author?`<span class="plate-author">${esc(author)}</span>`:''}<span class="plate-bottom">${p.category==='books'?'WORDS FOR THE GARDEN':esc(labels[p.category]||'THE STUDIO')}</span></div>`;
+}
+function stockText(p){return p.stock===null?'Availability to confirm':p.stock===0?'Currently unavailable':p.stock===1?'One available':`${p.stock} available`}
+function renderProducts(){const visible=visibleProducts(products,category,query,sort);$('resultCount').textContent=`${visible.length} ${visible.length===1?'thing':'things'}${category!=='all'?` · ${labels[category]}`:''}`;
+  $('productGrid').innerHTML=visible.slice(0,limit).map(p=>`<button class="product-card" data-product="${esc(p.id)}" aria-label="View ${esc(p.name)}, ${money(p.price_cents)}">${media(p)}<span class="product-info"><span class="product-category">${esc(labels[p.category]||'Studio')}</span><span class="product-name">${esc(p.name)}</span><span class="product-bottom"><span>${money(p.price_cents)}</span><span class="availability">${stockText(p)}</span></span></span></button>`).join('');
+  $('emptyState').hidden=visible.length>0;$('loadMore').hidden=visible.length<=limit;$('loadedCount').textContent=visible.length?`Showing ${Math.min(limit,visible.length)} of ${visible.length}`:'';
+  document.querySelectorAll('[data-product]').forEach(b=>b.onclick=()=>openProduct(b.dataset.product));
+}
+function openProduct(id){const p=products.find(p=>p.id===id);if(!p)return;const available=Number.isInteger(p.stock)&&p.stock>0;const subject=encodeURIComponent(`Store enquiry: ${p.name}`);
+  $('productDetail').innerHTML=`<div class="detail-grid">${media(p,true)}<div class="detail-copy"><p class="eyebrow">${esc(labels[p.category])}</p><h2 id="productTitle">${esc(p.name)}</h2><p class="detail-price">${money(p.price_cents)} <small>AUD</small></p>${p.description?`<p class="detail-description">${esc(p.description)}</p>`:''}<div class="detail-meta"><p>${stockText(p)}</p><p>${p.postable?'Collect at Auburn or add $20 postage per order within Australia.':'Collection from Auburn Village.'}</p>${p.sku?`<p>Studio reference ${esc(p.sku)}</p>`:''}</div>${available?'<button class="button dark" id="addToBag">Add to bag</button>':`<a class="button outline" href="mailto:hello@gardenerandson.com?subject=${subject}">Enquire about this item</a>`}<p class="detail-note">${p.image_url?'':'Photograph to follow. '}${config.mode==='preview'?'Preview: prices and availability are a catalogue snapshot. No payment will be taken.':'Availability is confirmed at checkout.'}</p></div></div>`;
+  if(available)$('addToBag').onclick=()=>{addToBag(p.id);};$('productDialog').showModal();
+}
+function persistCart(){cart=cleanCart(cart,products).map(row=>({...row,quantity:Math.min(row.quantity,20)}));try{localStorage.setItem('gs-store-bag-v1',JSON.stringify(cart))}catch{}$('bagCount').textContent=cart.reduce((s,r)=>s+r.quantity,0);}
+function addToBag(id){if(hasPaymentAttempt()){ $('productDialog').close();showRecovery();return;}syncSavedCart();const p=products.find(p=>p.id===id);const row=cart.find(r=>r.id===id);if(row&&row.quantity>=Math.min(p.stock,20)){toast('The available quantity is already in your bag.');return;}if(row)row.quantity++;else{if(cart.length>=50){toast('Please check out this bag before adding more items.');return;}cart.push({id,quantity:1});}persistCart();toast('Added to your bag.');$('productDialog').close();}
+function toast(text){$('toast').textContent=text;$('toast').classList.add('show');clearTimeout(toastTimer);toastTimer=setTimeout(()=>$('toast').classList.remove('show'),2600)}
+function renderBag(){if(hasPaymentAttempt()){showRecovery();return;}syncSavedCart();const totals=cartTotals(cart,products);if(!totals.rows.length){$('bagItems').innerHTML='<div class="empty-bag"><h3>A little room for something good.</h3><p>Your bag is empty.</p><button class="button outline" data-close="bagDialog">Explore the store</button></div>';$('bagFooter').innerHTML='';return;}
+  $('bagItems').innerHTML=totals.rows.map(({product:p,quantity})=>`<div class="bag-item"><div class="bag-image">${p.image_url?`<img src="${safeImage(p.image_url)}" alt="${esc(p.name)}">`:esc(labels[p.category])}</div><div><h3>${esc(p.name)}</h3><span class="price">${money(p.price_cents*quantity)}</span><div class="bag-item-controls"><div class="qty-control"><button data-qty="${p.id}" data-delta="-1" aria-label="Decrease ${esc(p.name)} quantity">−</button><span>${quantity}</span><button data-qty="${p.id}" data-delta="1" aria-label="Increase ${esc(p.name)} quantity" ${quantity>=Math.min(p.stock,20)?'disabled':''}>+</button></div><button class="remove-button" data-remove="${p.id}">Remove</button></div></div></div>`).join('');
+  $('bagFooter').innerHTML=`<div class="bag-summary"><div class="totals-row total"><span>Subtotal</span><span>${money(totals.subtotal)}</span></div><p>${totals.canShip?'Free Auburn collection or $20 postage within Australia.':'Your bag contains an object for collection at Auburn.'}</p><button id="beginCheckout" class="button dark">${ready?'Continue to checkout':'Preview your order'}</button>${!ready?'<p>No payment is taken in this preview.</p>':''}</div>`;
+  document.querySelectorAll('[data-qty]').forEach(b=>b.onclick=()=>{if(hasPaymentAttempt()){showRecovery();return;}syncSavedCart();const row=cart.find(r=>r.id===b.dataset.qty);if(!row){renderBag();return;}row.quantity+=Number(b.dataset.delta);persistCart();renderBag()});document.querySelectorAll('[data-remove]').forEach(b=>b.onclick=()=>{if(hasPaymentAttempt()){showRecovery();return;}syncSavedCart();cart=cart.filter(r=>r.id!==b.dataset.remove);persistCart();renderBag()});$('beginCheckout').onclick=()=>{$('bagDialog').close();openCheckout()};
+}
+function totalsMarkup(t){return `<div class="totals-row"><span>Items</span><span>${money(t.subtotal)}</span></div><div class="totals-row"><span>${t.fulfilment==='shipping'?'Australia-wide postage':'Auburn collection'}</span><span>${t.shipping?money(t.shipping):'Free'}</span></div><div class="totals-row total"><span>Total · AUD</span><span>${money(t.total)}</span></div>`}
+function checkoutSignature(t){return JSON.stringify({items:t.rows.map(({id,quantity})=>({id,quantity})).sort((a,b)=>a.id.localeCompare(b.id)),fulfilment:t.fulfilment,total:t.total});}
+function openCheckout(){if(hasPaymentAttempt()){showRecovery();return;}syncSavedCart();const t=cartTotals(cart,products,fulfilment);if(!t.rows.length)return;fulfilment=t.fulfilment;checkoutSnapshot=checkoutSignature(t);
+  $('checkoutBody').innerHTML=`<ul class="checkout-lines">${t.rows.map(r=>`<li>${r.quantity} × ${esc(r.product.name)}</li>`).join('')}</ul><fieldset class="fulfilment-options"><legend>How would you like your order?</legend><label><input type="radio" name="fulfilment" value="pickup" ${fulfilment==='pickup'?'checked':''}><span>Collect at Auburn · Free<small>140 Auburn Road, Hawthorn</small></span></label><label><input type="radio" name="fulfilment" value="shipping" ${fulfilment==='shipping'?'checked':''} ${t.canShip?'':'disabled'}><span>Post within Australia · $20<small>Books and tools only${t.canShip?'':'. Your bag contains an item for collection.'}</small></span></label></fieldset><div id="checkoutTotals">${totalsMarkup(t)}</div>${ready?`<form id="paymentForm"><div class="checkout-fields"><label>Full name<input name="name" autocomplete="name" maxlength="120" required></label><label>Email<input name="email" type="email" autocomplete="email" maxlength="254" required></label><label class="full">Phone (optional)<input name="phone" type="tel" autocomplete="tel" maxlength="40"></label><div id="shippingFields" class="full" ${fulfilment==='pickup'?'hidden':''}><div class="checkout-fields"><label class="full">Street address<input name="line1" autocomplete="address-line1" maxlength="200"></label><label>Suburb<input name="city" autocomplete="address-level2" maxlength="100"></label><label>State<select name="state" autocomplete="address-level1"><option value="VIC">VIC</option><option value="NSW">NSW</option><option value="QLD">QLD</option><option value="ACT">ACT</option><option value="SA">SA</option><option value="WA">WA</option><option value="TAS">TAS</option><option value="NT">NT</option></select></label><label>Postcode<input name="postal_code" autocomplete="postal-code" pattern="[0-9]{4}" maxlength="4"></label></div></div></div><div id="cardContainer"></div><p id="paymentStatus" role="status"></p><button id="payButton" type="submit" class="button dark">Pay ${money(t.total)}</button></form>`:'<div class="preview-note"><strong>Your order preview is ready.</strong><br>The store is being prepared. This bag has not reserved any stock, and no order or payment has been created.</div><button class="button outline" data-close="checkoutDialog">Keep browsing</button>'}`;
+  document.querySelectorAll('[name=fulfilment]').forEach(input=>input.onchange=()=>{if(paymentBusy)return;fulfilment=input.value;const next=cartTotals(cart,products,fulfilment);checkoutSnapshot=checkoutSignature(next);$('checkoutTotals').innerHTML=totalsMarkup(next);if($('shippingFields')){$('shippingFields').hidden=fulfilment!=='shipping';$('shippingFields').querySelectorAll('input').forEach(i=>i.required=fulfilment==='shipping');$('payButton').textContent=`Pay ${money(next.total)}`;}});
+  $('checkoutDialog').showModal();if(ready){setupSquare().catch(()=>{$('paymentStatus').textContent='Card payments are temporarily unavailable. Please try again later.';$('payButton').disabled=true;});$('paymentForm').onsubmit=pay;}
+}
+async function setupSquare(){if(!squareConfig){const r=await fetch(`${config.apiUrl}/config`);if(!r.ok)throw Error();squareConfig=await r.json();}if(!window.Square){await new Promise((resolve,reject)=>{const script=document.createElement('script');script.src=squareConfig.environment==='production'?'https://web.squarecdn.com/v1/square.js':'https://sandbox.web.squarecdn.com/v1/square.js';script.onload=resolve;script.onerror=reject;document.head.append(script);});}if(squareCard){await squareCard.destroy();squareCard=null;}const payments=window.Square.payments(squareConfig.application_id,squareConfig.location_id);squareCard=await payments.card();await squareCard.attach('#cardContainer');}
+function hasPaymentAttempt(){
+  try{return Boolean(attempts.read());}catch{return true;}
+}
+function recoveryContact(id=''){
+  const subject=encodeURIComponent(`Store payment enquiry${id?': '+id:''}`);
+  return `<a class="button outline" href="mailto:hello@gardenerandson.com?subject=${subject}">Contact the studio</a>`;
+}
+function showRecovery(message=''){
+  $('bagDialog').close();
+  let attempt;
+  try{attempt=attempts.read();}catch(error){
+    $('checkoutBody').innerHTML=`<p role="status">${esc(error.message)}</p>${recoveryContact()}`;
+    if(!$('checkoutDialog').open)$('checkoutDialog').showModal();return;
+  }
+  if(!attempt)return;
+  const paid=attempt.phase==='paid',failed=attempt.phase==='failed';
+  const title=paid?'Payment received.':failed?'No payment was completed.':'Your payment is being checked.';
+  const detail=paid?(attempt.fulfilment==='pickup'?'Please wait for the studio to confirm your order is ready for collection.':'Your order is being prepared for postage.'):
+    failed?'This attempt has closed. You can review your bag and try again.':'Please do not pay again. Your basket and payment reference are saved on this browser, including if you close this page.';
+  const lines=attempt.items.map(row=>`${row.quantity} × ${esc(products.find(p=>p.id===row.id)?.name||'Studio item')}`).join('<br>');
+  $('checkoutBody').innerHTML=`<p class="preview-note"><strong>${title}</strong><br>Reference: ${esc(attempt.id)}<br>Total: ${money(attempt.total_cents)}</p><p>${lines}</p><p>${detail}</p><p id="recoveryStatus" role="status">${esc(message)}</p>${paid||failed?`<button class="button dark" id="finishRecovery">${paid?'Continue browsing':'Review your bag'}</button>`:'<button class="button dark" id="checkPayment">Check payment status</button>'}${recoveryContact(attempt.id)}`;
+  if(!$('checkoutDialog').open)$('checkoutDialog').showModal();
+  if(paid||failed){
+    $('finishRecovery').onclick=async()=>{
+      try{await withPaymentLock(navigator.locks,async()=>{const current=attempts.read();if(!current||current.id!==attempt.id)return;cart=current.phase==='paid'?[]:current.items;attempts.clear(current.id);persistCart();});$('checkoutDialog').close();await load();}
+      catch(error){showRecovery(error.message);}
+    };
+  }else{
+    $('checkPayment').disabled=statusBusy||paymentBusy;
+    $('checkPayment').onclick=checkPaymentStatus;
+  }
+}
+async function checkPaymentStatus(){
+  if(statusBusy||paymentBusy)return;
+  statusBusy=true;
+  try{
+    await withPaymentLock(navigator.locks,async()=>{
+      const attempt=attempts.read();if(!attempt){$('checkoutDialog').close();return;}
+      if(attempt.phase==='prepared'){
+        // No POST can run until submitted is durably saved. Owning the browser
+        // lock proves no other tab is still preparing this attempt.
+        attempts.clear(attempt.id);$('checkoutDialog').close();toast('No payment was sent. You can review your bag.');return;
+      }
+      if(['paid','failed'].includes(attempt.phase)){showRecovery();return;}
+      if(!config.apiUrl||attempt.api_url!==config.apiUrl)throw Error('Please contact the studio with this reference. The saved payment connection has changed.');
+      showRecovery('Checking the saved payment reference…');
+      const response=await fetch(`${attempt.api_url}/status`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({order_id:attempt.id,recovery_token:attempt.recovery_token}),cache:'no-store'});
+      if(!response.ok)throw Error('Confirmation is temporarily unavailable. Your reference is saved; please do not pay again.');
+      const result=await response.json();
+      const updated=attempts.observe(attempt.id,result);
+      if(updated.phase==='paid'){cart=[];persistCart();}
+      showRecovery(result.status==='not_found'?'The order has not been located yet. This does not confirm that payment failed. Please contact the studio before trying again.':'');
+    });
+  }catch(error){showRecovery(error.message||'Confirmation is unavailable. Please do not pay again.');}
+  finally{statusBusy=false;const button=$('checkPayment');if(button)button.disabled=paymentBusy;}
+}
+window.addEventListener('storage',event=>{
+  if(event.key!==ATTEMPT_KEY&&event.key!=='gs-store-bag-v1')return;
+  // A second tab must not restore a paid basket from its stale in-memory cart.
+  // Read the current bag even when several storage events arrive together.
+  syncSavedCart();
+  if(hasPaymentAttempt())showRecovery('This payment is being handled in another store tab.');
+  else if($('checkPayment')||$('finishRecovery')){$('checkoutDialog').close();load();}
+  else if($('bagDialog').open)renderBag();
+});
+async function pay(e){
+  e.preventDefault();if(paymentBusy)return;
+  paymentBusy=true;
+  const formElement=$('paymentForm');
+  const button=$('payButton');button.disabled=true;
+  $('paymentStatus').textContent='Checking your order…';
+  // Disable the whole form and fulfilment choice during tokenization/submission.
+  const form=new FormData(formElement);
+  formElement.querySelectorAll('input,select,button').forEach(el=>el.disabled=true);
+  document.querySelectorAll('[name=fulfilment]').forEach(el=>el.disabled=true);
+  try{
+    await withPaymentLock(navigator.locks,async()=>{
+      if(attempts.read()){showRecovery();return;}
+      syncSavedCart();
+      const t=cartTotals(cart,products,fulfilment);
+      if(checkoutSignature(t)!==checkoutSnapshot)throw Error('Your bag changed in another tab. Please reopen checkout and review it before paying.');
+      const customer={name:String(form.get('name')||'').trim(),email:String(form.get('email')||'').trim(),phone:String(form.get('phone')||'').trim()||undefined};
+      if(t.fulfilment==='shipping')customer.address={line1:String(form.get('line1')||'').trim(),city:String(form.get('city')||'').trim(),state:form.get('state'),postcode:form.get('postal_code'),country:'AU'};
+      if(!customer.name||!customer.email||!t.rows.length)throw Error('Please check your contact details and basket.');
+      if(customer.address&&(!customer.address.line1||!customer.address.city||!/^\d{4}$/.test(customer.address.postcode||'')))throw Error('Please complete the Australian delivery address.');
+      const attempt=attempts.begin({items:t.rows.map(({id,quantity})=>({id,quantity})),fulfilment:t.fulfilment,total_cents:t.total,api_url:config.apiUrl});
+      let submitted=false;
+      try{
+        if(!squareCard)throw Error('Card payments are still loading. Please try again shortly.');
+        const token=await squareCard.tokenize({amount:(t.total/100).toFixed(2),currencyCode:'AUD',intent:'CHARGE',customerInitiated:true,sellerKeyedIn:false,billingContact:{email:customer.email}});
+        if(token.status!=='OK')throw Error('Please check your card details.');
+        attempts.submitted(attempt.id);submitted=true;
+        const response=await fetch(`${config.apiUrl}/checkout`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({items:attempt.items,fulfilment:attempt.fulfilment,customer,idempotency_key:attempt.id,recovery_token:attempt.recovery_token,source_id:token.token})});
+        const result=await response.json();
+        if(!response.ok&&result.status!=='failed'){
+          if(result.error?.new_attempt_allowed===true){attempts.rejectedBeforePayment(attempt.id);showRecovery(result.error.message);return;}
+          throw Error('Payment confirmation is unavailable. Please do not pay again.');
+        }
+        const updated=attempts.observe(attempt.id,result);
+        if(updated.phase==='paid'){cart=[];persistCart();}
+        showRecovery();
+      }catch(error){
+        if(!submitted){attempts.clear(attempt.id);throw error;}
+        showRecovery(error.message||'Payment confirmation is unavailable. Please do not pay again.');
+      }
+    });
+  }catch(error){
+    if(hasPaymentAttempt())showRecovery(error.message);
+    else if($('paymentStatus'))$('paymentStatus').textContent=error.message||'No payment was sent. Please try again.';
+  }finally{
+    paymentBusy=false;
+    if(!hasPaymentAttempt()&&formElement.isConnected){formElement.querySelectorAll('input,select,button').forEach(el=>el.disabled=false);document.querySelectorAll('[name=fulfilment]').forEach(el=>el.disabled=el.value==='shipping'&&!cartTotals(cart,products).canShip);}
+    const check=$('checkPayment');if(check)check.disabled=statusBusy;
+  }
+}
+async function load(){try{const response=await fetch(config.apiUrl?`${config.apiUrl}/catalog`:'catalog.json',{cache:'no-store'});if(!response.ok)throw Error('Catalogue unavailable');const data=await response.json();products=data.products.filter(p=>p.id&&p.name&&Number.isSafeInteger(p.price_cents)&&p.price_cents>=0);ready=config.mode==='live'&&data.commerce_enabled===true&&!!config.apiUrl;$('previewBanner').hidden=ready;syncSavedCart();persistCart();renderProducts();if(hasPaymentAttempt()){showRecovery();checkPaymentStatus();}}catch{$('resultCount').textContent='The collection could not be loaded.';$('productGrid').innerHTML='<p>Please refresh, or contact hello@gardenerandson.com for help.</p>';if(hasPaymentAttempt())showRecovery();}}
+load();
