@@ -9,8 +9,9 @@ indexing is disabled. A public preview is not an access-controlled website.
 
 ## Hosting
 
-Import this repository into Netlify with no build command. `netlify.toml` publishes
-only `public/`. Add `shop.gardenerandson.com` as the custom domain, then use the CNAME
+The [public preview](https://gardener-and-son-store.netlify.app/) is hosted on
+Netlify. Pushes to `main` publish automatically, with no build command.
+`netlify.toml` publishes only `public/`. Add `shop.gardenerandson.com` as the custom domain, then use the CNAME
 shown by Netlify at the existing DNS provider; the main domain's nameservers stay
 unchanged. [Netlify external DNS instructions](https://docs.netlify.com/manage/domains/configure-domains/configure-external-dns/).
 
