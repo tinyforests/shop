@@ -3,7 +3,7 @@ window.STORE_CONFIG = Object.freeze({
   apiUrl: '',
   squareApplicationId: '',
   squareLocationId: '',
-  squareEnvironment: 'sandbox',
+  squareEnvironment: 'production',
   shippingCents: 2200,
   currency: 'AUD',
   studio: 'hawthorn'

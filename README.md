@@ -4,7 +4,7 @@ Public storefront source for [shop.gardenerandson.com](https://shop.gardenerands
 
 The Auburn studio range includes objects, books, tools and studio goods. Plants stay on their separate website. Unknown quantities remain enquiry-only.
 
-Prices include GST. Books and tools can be posted Australia-wide for A$22 including GST per order, or collected free by arrangement after confirmation. Objects are collection-only. Dispatch is within three business days; change-of-mind returns are accepted within14 days, unused and in original condition.
+Prices include GST. Books and tools can be posted Australia-wide for A$22 including GST per order, or collected free by arrangement after confirmation. Objects are collection-only. Dispatch is within three business days; change-of-mind returns are accepted within 14 days, unused and in original condition.
 
 The public artifact contains only static storefront files. Payment credentials, server sources, inventory exports, Counter implementation and the sandbox test page are excluded. Square credentials belong only in encrypted server settings.
 
