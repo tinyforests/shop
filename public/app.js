@@ -1,11 +1,12 @@
 import {visibleProducts,cleanCart,cartTotals} from './store.mjs';
-import {ATTEMPT_KEY,createAttemptStore,withPaymentLock} from './checkout-recovery.mjs';
+import {ATTEMPT_KEY,createAttemptStore,withPaymentLock,safeSquareReceiptUrl} from './checkout-recovery.mjs';
 const $=id=>document.getElementById(id);
 const config=window.STORE_CONFIG||{mode:'preview',apiUrl:''};
 const money=c=>new Intl.NumberFormat('en-AU',{style:'currency',currency:'AUD',maximumFractionDigits:c%100?2:0}).format(c/100);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const labels={books:'Books',objects:'Objects',tools:'Tools',studio:'Studio goods'};
-let products=[],category='all',query='',sort='curated',limit=24,cart=[],fulfilment='pickup',ready=false,squareCard=null,squareConfig=null,toastTimer,paymentBusy=false,statusBusy=false,checkoutSnapshot=null;
+let products=[],category='all',query='',sort='curated',limit=24,cart=[],fulfilment='pickup',ready=false,taxConfirmed=false,squareCard=null,squareConfig=null,toastTimer,paymentBusy=false,statusBusy=false,checkoutSnapshot=null;
+let receiptState=null; // Page memory only; never save this bearer URL to browser storage.
 const attempts=createAttemptStore({getItem:key=>localStorage.getItem(key),setItem:(key,value)=>localStorage.setItem(key,value),removeItem:key=>localStorage.removeItem(key)});
 function syncSavedCart(){try{const saved=JSON.parse(localStorage.getItem('gs-store-bag-v1')||'[]');cart=Array.isArray(saved)?saved:[];}catch{cart=[]}}
 syncSavedCart();
@@ -32,7 +33,7 @@ function renderProducts(){const visible=visibleProducts(products,category,query,
   document.querySelectorAll('[data-product]').forEach(b=>b.onclick=()=>openProduct(b.dataset.product));
 }
 function openProduct(id){const p=products.find(p=>p.id===id);if(!p)return;const available=Number.isInteger(p.stock)&&p.stock>0;const subject=encodeURIComponent(`Store enquiry: ${p.name}`);
-  $('productDetail').innerHTML=`<div class="detail-grid">${media(p,true)}<div class="detail-copy"><p class="eyebrow">${esc(labels[p.category])}</p><h2 id="productTitle">${esc(p.name)}</h2><p class="detail-price">${money(p.price_cents)} <small>AUD</small></p>${p.description?`<p class="detail-description">${esc(p.description)}</p>`:''}<div class="detail-meta"><p>${stockText(p)}</p><p>${p.postable?'Collect at Auburn or add $20 postage per order within Australia.':'Collection from Auburn Village.'}</p>${p.sku?`<p>Studio reference ${esc(p.sku)}</p>`:''}</div>${available?'<button class="button dark" id="addToBag">Add to bag</button>':`<a class="button outline" href="mailto:hello@gardenerandson.com?subject=${subject}">Enquire about this item</a>`}<p class="detail-note">${p.image_url?'':'Photograph to follow. '}${config.mode==='preview'?'Preview: prices and availability are a catalogue snapshot. No payment will be taken.':'Availability is confirmed at checkout.'}</p></div></div>`;
+  $('productDetail').innerHTML=`<div class="detail-grid">${media(p,true)}<div class="detail-copy"><p class="eyebrow">${esc(labels[p.category])}</p><h2 id="productTitle">${esc(p.name)}</h2><p class="detail-price">${money(p.price_cents)} <small>AUD${taxConfirmed?' · includes GST':''}</small></p>${p.description?`<p class="detail-description">${esc(p.description)}</p>`:''}<div class="detail-meta"><p>${stockText(p)}</p><p>${p.postable?'Collect at Auburn or add $22 postage per order within Australia, including GST.':'Collection from Auburn Village.'}</p>${p.sku?`<p>Studio reference ${esc(p.sku)}</p>`:''}</div>${available?'<button class="button dark" id="addToBag">Add to bag</button>':`<a class="button outline" href="mailto:hello@gardenerandson.com?subject=${subject}">Enquire about this item</a>`}<p class="detail-note">${p.image_url?'':'Photograph to follow. '}${config.mode==='preview'?'Private preview: prices and availability are a catalogue snapshot. No payment will be taken.':'Availability is confirmed at checkout.'}</p></div></div>`;
   if(available)$('addToBag').onclick=()=>{addToBag(p.id);};$('productDialog').showModal();
 }
 function persistCart(){cart=cleanCart(cart,products).map(row=>({...row,quantity:Math.min(row.quantity,20)}));try{localStorage.setItem('gs-store-bag-v1',JSON.stringify(cart))}catch{}$('bagCount').textContent=cart.reduce((s,r)=>s+r.quantity,0);}
@@ -40,13 +41,13 @@ function addToBag(id){if(hasPaymentAttempt()){ $('productDialog').close();showRe
 function toast(text){$('toast').textContent=text;$('toast').classList.add('show');clearTimeout(toastTimer);toastTimer=setTimeout(()=>$('toast').classList.remove('show'),2600)}
 function renderBag(){if(hasPaymentAttempt()){showRecovery();return;}syncSavedCart();const totals=cartTotals(cart,products);if(!totals.rows.length){$('bagItems').innerHTML='<div class="empty-bag"><h3>A little room for something good.</h3><p>Your bag is empty.</p><button class="button outline" data-close="bagDialog">Explore the store</button></div>';$('bagFooter').innerHTML='';return;}
   $('bagItems').innerHTML=totals.rows.map(({product:p,quantity})=>`<div class="bag-item"><div class="bag-image">${p.image_url?`<img src="${safeImage(p.image_url)}" alt="${esc(p.name)}">`:esc(labels[p.category])}</div><div><h3>${esc(p.name)}</h3><span class="price">${money(p.price_cents*quantity)}</span><div class="bag-item-controls"><div class="qty-control"><button data-qty="${p.id}" data-delta="-1" aria-label="Decrease ${esc(p.name)} quantity">−</button><span>${quantity}</span><button data-qty="${p.id}" data-delta="1" aria-label="Increase ${esc(p.name)} quantity" ${quantity>=Math.min(p.stock,20)?'disabled':''}>+</button></div><button class="remove-button" data-remove="${p.id}">Remove</button></div></div></div>`).join('');
-  $('bagFooter').innerHTML=`<div class="bag-summary"><div class="totals-row total"><span>Subtotal</span><span>${money(totals.subtotal)}</span></div><p>${totals.canShip?'Free Auburn collection or $20 postage within Australia.':'Your bag contains an object for collection at Auburn.'}</p><button id="beginCheckout" class="button dark">${ready?'Continue to checkout':'Preview your order'}</button>${!ready?'<p>No payment is taken in this preview.</p>':''}</div>`;
+  $('bagFooter').innerHTML=`<div class="bag-summary">${totalsMarkup(totals)}${taxConfirmed?'<p>Item prices include GST.</p>':''}<p>${totals.canShip?'Free Auburn collection or $22 postage within Australia, including GST.':'Your bag contains an object for collection at Auburn.'}</p><button id="beginCheckout" class="button dark">${ready?'Continue to checkout':'Preview your order'}</button>${!ready?'<p>No payment is taken in this private preview.</p>':''}</div>`;
   document.querySelectorAll('[data-qty]').forEach(b=>b.onclick=()=>{if(hasPaymentAttempt()){showRecovery();return;}syncSavedCart();const row=cart.find(r=>r.id===b.dataset.qty);if(!row){renderBag();return;}row.quantity+=Number(b.dataset.delta);persistCart();renderBag()});document.querySelectorAll('[data-remove]').forEach(b=>b.onclick=()=>{if(hasPaymentAttempt()){showRecovery();return;}syncSavedCart();cart=cart.filter(r=>r.id!==b.dataset.remove);persistCart();renderBag()});$('beginCheckout').onclick=()=>{$('bagDialog').close();openCheckout()};
 }
-function totalsMarkup(t){return `<div class="totals-row"><span>Items</span><span>${money(t.subtotal)}</span></div><div class="totals-row"><span>${t.fulfilment==='shipping'?'Australia-wide postage':'Auburn collection'}</span><span>${t.shipping?money(t.shipping):'Free'}</span></div><div class="totals-row total"><span>Total · AUD</span><span>${money(t.total)}</span></div>`}
+function totalsMarkup(t){return taxConfirmed?`<div class="totals-row"><span>Subtotal before GST</span><span>${money(t.subtotalExGst)}</span></div><div class="totals-row"><span>${t.fulfilment==='shipping'?'Postage before GST':'Auburn collection'}</span><span>${t.shipping?money(t.shippingExGst):'Free'}</span></div><div class="totals-row"><span>GST (10%)</span><span>${money(t.gst)}</span></div><div class="totals-row total"><span>Total · AUD</span><span>${money(t.total)}</span></div>`:`<div class="totals-row"><span>Items</span><span>${money(t.subtotal)}</span></div><div class="totals-row"><span>${t.fulfilment==='shipping'?'Australia-wide postage':'Auburn collection'}</span><span>${t.shipping?money(t.shipping):'Free'}</span></div><div class="totals-row total"><span>Total · AUD</span><span>${money(t.total)}</span></div>`}
 function checkoutSignature(t){return JSON.stringify({items:t.rows.map(({id,quantity})=>({id,quantity})).sort((a,b)=>a.id.localeCompare(b.id)),fulfilment:t.fulfilment,total:t.total});}
 function openCheckout(){if(hasPaymentAttempt()){showRecovery();return;}syncSavedCart();const t=cartTotals(cart,products,fulfilment);if(!t.rows.length)return;fulfilment=t.fulfilment;checkoutSnapshot=checkoutSignature(t);
-  $('checkoutBody').innerHTML=`<ul class="checkout-lines">${t.rows.map(r=>`<li>${r.quantity} × ${esc(r.product.name)}</li>`).join('')}</ul><fieldset class="fulfilment-options"><legend>How would you like your order?</legend><label><input type="radio" name="fulfilment" value="pickup" ${fulfilment==='pickup'?'checked':''}><span>Collect at Auburn · Free<small>140 Auburn Road, Hawthorn</small></span></label><label><input type="radio" name="fulfilment" value="shipping" ${fulfilment==='shipping'?'checked':''} ${t.canShip?'':'disabled'}><span>Post within Australia · $20<small>Books and tools only${t.canShip?'':'. Your bag contains an item for collection.'}</small></span></label></fieldset><div id="checkoutTotals">${totalsMarkup(t)}</div>${ready?`<form id="paymentForm"><div class="checkout-fields"><label>Full name<input name="name" autocomplete="name" maxlength="120" required></label><label>Email<input name="email" type="email" autocomplete="email" maxlength="254" required></label><label class="full">Phone (optional)<input name="phone" type="tel" autocomplete="tel" maxlength="40"></label><div id="shippingFields" class="full" ${fulfilment==='pickup'?'hidden':''}><div class="checkout-fields"><label class="full">Street address<input name="line1" autocomplete="address-line1" maxlength="200"></label><label>Suburb<input name="city" autocomplete="address-level2" maxlength="100"></label><label>State<select name="state" autocomplete="address-level1"><option value="VIC">VIC</option><option value="NSW">NSW</option><option value="QLD">QLD</option><option value="ACT">ACT</option><option value="SA">SA</option><option value="WA">WA</option><option value="TAS">TAS</option><option value="NT">NT</option></select></label><label>Postcode<input name="postal_code" autocomplete="postal-code" pattern="[0-9]{4}" maxlength="4"></label></div></div></div><div id="cardContainer"></div><p id="paymentStatus" role="status"></p><button id="payButton" type="submit" class="button dark">Pay ${money(t.total)}</button></form>`:'<div class="preview-note"><strong>Your order preview is ready.</strong><br>The store is being prepared. This bag has not reserved any stock, and no order or payment has been created.</div><button class="button outline" data-close="checkoutDialog">Keep browsing</button>'}`;
+  $('checkoutBody').innerHTML=`<ul class="checkout-lines">${t.rows.map(r=>`<li>${r.quantity} × ${esc(r.product.name)} · ${money(r.product.price_cents*r.quantity)}</li>`).join('')}</ul><fieldset class="fulfilment-options"><legend>How would you like your order?</legend><label><input type="radio" name="fulfilment" value="pickup" ${fulfilment==='pickup'?'checked':''}><span>Collect at Auburn · Free<small>140 Auburn Road, Hawthorn</small></span></label><label><input type="radio" name="fulfilment" value="shipping" ${fulfilment==='shipping'?'checked':''} ${t.canShip?'':'disabled'}><span>Post within Australia · $22<small>Including GST · Books and tools only${t.canShip?'':'. Your bag contains an item for collection.'}</small></span></label></fieldset><div id="checkoutTotals">${totalsMarkup(t)}</div>${ready?`<form id="paymentForm"><div class="checkout-fields"><label>Full name<input name="name" autocomplete="name" maxlength="120" required></label><label>Email<input name="email" type="email" autocomplete="email" maxlength="254" required></label><label class="full">Phone (optional)<input name="phone" type="tel" autocomplete="tel" maxlength="40"></label><div id="shippingFields" class="full" ${fulfilment==='pickup'?'hidden':''}><div class="checkout-fields"><label class="full">Street address<input name="line1" autocomplete="address-line1" maxlength="200"></label><label>Suburb<input name="city" autocomplete="address-level2" maxlength="100"></label><label>State<select name="state" autocomplete="address-level1"><option value="VIC">VIC</option><option value="NSW">NSW</option><option value="QLD">QLD</option><option value="ACT">ACT</option><option value="SA">SA</option><option value="WA">WA</option><option value="TAS">TAS</option><option value="NT">NT</option></select></label><label>Postcode<input name="postal_code" autocomplete="postal-code" pattern="[0-9]{4}" maxlength="4"></label></div></div></div><div id="cardContainer"></div><p id="paymentStatus" role="status"></p><button id="payButton" type="submit" class="button dark">Pay ${money(t.total)}</button></form>`:'<div class="preview-note"><strong>Your order preview is ready.</strong><br>The store is being prepared. This bag has not reserved any stock, and no order or payment has been created.</div><button class="button outline" data-close="checkoutDialog">Keep browsing</button>'}`;
   document.querySelectorAll('[name=fulfilment]').forEach(input=>input.onchange=()=>{if(paymentBusy)return;fulfilment=input.value;const next=cartTotals(cart,products,fulfilment);checkoutSnapshot=checkoutSignature(next);$('checkoutTotals').innerHTML=totalsMarkup(next);if($('shippingFields')){$('shippingFields').hidden=fulfilment!=='shipping';$('shippingFields').querySelectorAll('input').forEach(i=>i.required=fulfilment==='shipping');$('payButton').textContent=`Pay ${money(next.total)}`;}});
   $('checkoutDialog').showModal();if(ready){setupSquare().catch(()=>{$('paymentStatus').textContent='Card payments are temporarily unavailable. Please try again later.';$('payButton').disabled=true;});$('paymentForm').onsubmit=pay;}
 }
@@ -57,6 +58,43 @@ function hasPaymentAttempt(){
 function recoveryContact(id=''){
   const subject=encodeURIComponent(`Store payment enquiry${id?': '+id:''}`);
   return `<a class="button outline" href="mailto:hello@gardenerandson.com?subject=${subject}">Contact the studio</a>`;
+}
+function rememberReceipt(attempt,result){
+  if(attempt.phase!=='paid'||result.order_id!==attempt.id||result.status!=='paid')return;
+  const url=safeSquareReceiptUrl(result.receipt_url,squareConfig?.environment||config.squareEnvironment);
+  if(url)receiptState={id:attempt.id,url,busy:false,attempted:true,message:''};
+}
+function renderReceiptAccess(attempt){
+  const target=$('receiptAccess');if(!target||attempt.phase!=='paid')return;
+  if(receiptState?.id!==attempt.id)receiptState={id:attempt.id,url:null,busy:false,attempted:false,message:''};
+  const state=receiptState;
+  target.innerHTML=state.url?`<p><a class="button outline" href="${esc(state.url)}" target="_blank" rel="noopener noreferrer">View Square payment receipt</a></p>`:
+    `<p role="status">${esc(state.busy?'Loading your payment receipt…':state.message)}</p><button class="button outline" id="getReceipt" ${state.busy?'disabled':''}>${state.busy?'Loading receipt…':'Get Square payment receipt'}</button>`;
+  if($('getReceipt'))$('getReceipt').onclick=()=>loadPaidReceipt(attempt);
+}
+async function loadPaidReceipt(attempt){
+  if(attempt.phase!=='paid'||receiptState?.id!==attempt.id||receiptState.busy||receiptState.url)return;
+  const state=receiptState;state.busy=true;state.attempted=true;state.message='';renderReceiptAccess(attempt);
+  // Receipt retrieval is optional and does not hold the payment lock or mutate
+  // the saved outcome. A customer can continue browsing during this read.
+  try{
+    const current=attempts.read();
+    if(current?.id!==attempt.id||current.phase!=='paid')return;
+    if(!config.apiUrl||attempt.api_url!==config.apiUrl)throw Error();
+    const response=await fetch(`${attempt.api_url}/status`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({order_id:attempt.id,recovery_token:attempt.recovery_token}),cache:'no-store'});
+    if(!response.ok)throw Error();
+    const result=await response.json();
+    if(result.order_id!==attempt.id||result.status!=='paid')throw Error();
+    const url=safeSquareReceiptUrl(result.receipt_url,squareConfig?.environment||config.squareEnvironment);
+    if(!url)throw Error();
+    state.url=url;
+  }catch{
+    state.message='Your payment is recorded. The receipt is unavailable right now; please contact the studio with your reference if you need a copy.';
+  }finally{
+    state.busy=false;
+    let current;try{current=attempts.read();}catch{return;}
+    if(receiptState===state&&current?.id===attempt.id&&current.phase==='paid'&&$('checkoutDialog').open)renderReceiptAccess(current);
+  }
 }
 function showRecovery(message=''){
   $('bagDialog').close();
@@ -71,11 +109,12 @@ function showRecovery(message=''){
   const detail=paid?(attempt.fulfilment==='pickup'?'Please wait for the studio to confirm your order is ready for collection.':'Your order is being prepared for postage.'):
     failed?'This attempt has closed. You can review your bag and try again.':'Please do not pay again. Your basket and payment reference are saved on this browser, including if you close this page.';
   const lines=attempt.items.map(row=>`${row.quantity} × ${esc(products.find(p=>p.id===row.id)?.name||'Studio item')}`).join('<br>');
-  $('checkoutBody').innerHTML=`<p class="preview-note"><strong>${title}</strong><br>Reference: ${esc(attempt.id)}<br>Total: ${money(attempt.total_cents)}</p><p>${lines}</p><p>${detail}</p><p id="recoveryStatus" role="status">${esc(message)}</p>${paid||failed?`<button class="button dark" id="finishRecovery">${paid?'Continue browsing':'Review your bag'}</button>`:'<button class="button dark" id="checkPayment">Check payment status</button>'}${recoveryContact(attempt.id)}`;
+  $('checkoutBody').innerHTML=`<p class="preview-note"><strong>${title}</strong><br>Reference: ${esc(attempt.id)}<br>Total: ${money(attempt.total_cents)}</p><p>${lines}</p><p>${detail}</p><p id="recoveryStatus" role="status">${esc(message)}</p>${paid?'<div id="receiptAccess"></div>':''}${paid||failed?`<button class="button dark" id="finishRecovery">${paid?'Continue browsing':'Review your bag'}</button>`:'<button class="button dark" id="checkPayment">Check payment status</button>'}${recoveryContact(attempt.id)}`;
   if(!$('checkoutDialog').open)$('checkoutDialog').showModal();
+  if(paid){renderReceiptAccess(attempt);if(!receiptState.attempted)loadPaidReceipt(attempt);}
   if(paid||failed){
     $('finishRecovery').onclick=async()=>{
-      try{await withPaymentLock(navigator.locks,async()=>{const current=attempts.read();if(!current||current.id!==attempt.id)return;cart=current.phase==='paid'?[]:current.items;attempts.clear(current.id);persistCart();});$('checkoutDialog').close();await load();}
+      try{await withPaymentLock(navigator.locks,async()=>{const current=attempts.read();if(!current||current.id!==attempt.id)return;cart=current.phase==='paid'?[]:current.items;attempts.clear(current.id);receiptState=null;persistCart();});$('checkoutDialog').close();await load();}
       catch(error){showRecovery(error.message);}
     };
   }else{
@@ -101,6 +140,7 @@ async function checkPaymentStatus(){
       if(!response.ok)throw Error('Confirmation is temporarily unavailable. Your reference is saved; please do not pay again.');
       const result=await response.json();
       const updated=attempts.observe(attempt.id,result);
+      rememberReceipt(updated,result);
       if(updated.phase==='paid'){cart=[];persistCart();}
       showRecovery(result.status==='not_found'?'The order has not been located yet. This does not confirm that payment failed. Please contact the studio before trying again.':'');
     });
@@ -150,6 +190,7 @@ async function pay(e){
           throw Error('Payment confirmation is unavailable. Please do not pay again.');
         }
         const updated=attempts.observe(attempt.id,result);
+        rememberReceipt(updated,result);
         if(updated.phase==='paid'){cart=[];persistCart();}
         showRecovery();
       }catch(error){
@@ -166,5 +207,5 @@ async function pay(e){
     const check=$('checkPayment');if(check)check.disabled=statusBusy;
   }
 }
-async function load(){try{const response=await fetch(config.apiUrl?`${config.apiUrl}/catalog`:'catalog.json',{cache:'no-store'});if(!response.ok)throw Error('Catalogue unavailable');const data=await response.json();products=data.products.filter(p=>p.id&&p.name&&Number.isSafeInteger(p.price_cents)&&p.price_cents>=0);ready=config.mode==='live'&&data.commerce_enabled===true&&!!config.apiUrl;$('previewBanner').hidden=ready;syncSavedCart();persistCart();renderProducts();if(hasPaymentAttempt()){showRecovery();checkPaymentStatus();}}catch{$('resultCount').textContent='The collection could not be loaded.';$('productGrid').innerHTML='<p>Please refresh, or contact hello@gardenerandson.com for help.</p>';if(hasPaymentAttempt())showRecovery();}}
+async function load(){try{const response=await fetch(config.apiUrl?`${config.apiUrl}/catalog`:'catalog.json',{cache:'no-store'});if(!response.ok)throw Error('Catalogue unavailable');const data=await response.json();products=data.products.filter(p=>p.id&&p.name&&Number.isSafeInteger(p.price_cents)&&p.price_cents>=0);taxConfirmed=data.prices_include_gst===true&&data.gst_rate_percent===10&&data.shipping_cents===2200;ready=config.mode==='live'&&data.commerce_enabled===true&&!!config.apiUrl&&taxConfirmed;$('previewBanner').hidden=ready;$('pricesTaxNote').hidden=!taxConfirmed;syncSavedCart();persistCart();renderProducts();if(hasPaymentAttempt()){showRecovery();checkPaymentStatus();}}catch{$('resultCount').textContent='The collection could not be loaded.';$('productGrid').innerHTML='<p>Please refresh, or contact hello@gardenerandson.com for help.</p>';if(hasPaymentAttempt())showRecovery();}}
 load();

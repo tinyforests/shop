@@ -1,4 +1,4 @@
-export const SHIPPING_CENTS = 2000;
+export const SHIPPING_CENTS = 2200;
 export function visibleProducts(products, category='all', query='', sort='curated') {
   const q=query.toLocaleLowerCase('en-AU').trim();
   const result=products.filter(p=>(category==='all'||p.category===category)&&(!q||`${p.name} ${p.sku||''} ${p.description||''}`.toLocaleLowerCase('en-AU').includes(q)));
@@ -16,5 +16,13 @@ export function cartTotals(cart, products, fulfilment='pickup') {
   const subtotal=rows.reduce((s,r)=>s+r.product.price_cents*r.quantity,0);
   const canShip=rows.length>0&&rows.every(r=>r.product.postable===true&&['books','tools'].includes(r.product.category));
   const shipping=fulfilment==='shipping'&&canShip?SHIPPING_CENTS:0;
-  return {rows,subtotal,shipping,total:subtotal+shipping,canShip,fulfilment:fulfilment==='shipping'&&canShip?'shipping':'pickup',quantity:rows.reduce((s,r)=>s+r.quantity,0)};
+  // Catalogue amounts already include GST. Extract once from the order total,
+  // matching the server's frozen GST amount, rather than adding tax again or
+  // summing independently rounded item taxes.
+  const total=subtotal+shipping;
+  const gst=Math.round(total/11);
+  const shippingGst=shipping?200:0;
+  const subtotalExGst=subtotal-(gst-shippingGst);
+  const shippingExGst=shipping-shippingGst;
+  return {rows,subtotal,shipping,total,gst,subtotalExGst,shippingExGst,canShip,fulfilment:fulfilment==='shipping'&&canShip?'shipping':'pickup',quantity:rows.reduce((s,r)=>s+r.quantity,0)};
 }

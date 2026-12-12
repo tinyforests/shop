@@ -3,6 +3,14 @@ export const ATTEMPT_LOCK = 'gs-store-payment-attempt-v1';
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const phases = new Set(['prepared', 'submitted', 'paid', 'failed']);
 
+// Receipt URLs grant access to a payment receipt. Keep them in page memory,
+// outside the persisted recovery record, and reject every non-receipt URL.
+export function safeSquareReceiptUrl(value, environment) {
+  const host = environment === 'production' ? 'squareup\\.com' : environment === 'sandbox' ? 'squareupsandbox\\.com' : null;
+  return host && typeof value === 'string' && value.length <= 2048 && value.trim() === value &&
+    new RegExp(`^https://${host}/receipt/preview/[A-Za-z0-9_-]+/?$`).test(value) ? value : null;
+}
+
 // This deliberately excludes customer details, addresses and payment tokens.
 function clean(value) {
   if (!value || value.version !== 1 || !UUID.test(value.id || '') ||

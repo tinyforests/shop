@@ -3,8 +3,8 @@ window.STORE_CONFIG = Object.freeze({
   apiUrl: '',
   squareApplicationId: '',
   squareLocationId: '',
-  squareEnvironment: 'production',
-  shippingCents: 2000,
+  squareEnvironment: 'sandbox',
+  shippingCents: 2200,
   currency: 'AUD',
   studio: 'hawthorn'
 });
