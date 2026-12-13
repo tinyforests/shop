@@ -1,6 +1,6 @@
 window.STORE_CONFIG = Object.freeze({
-  mode: 'preview',
-  apiUrl: '',
+  mode: 'live',
+  apiUrl: 'https://etusezzqkjvbyackadag.supabase.co/functions/v1/store-commerce',
   squareApplicationId: '',
   squareLocationId: '',
   squareEnvironment: 'production',

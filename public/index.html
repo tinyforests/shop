@@ -4,7 +4,6 @@
   <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Gardener & Son — The Studio Store</title>
   <meta name="description" content="Objects, books and tools for a life in the garden. The Gardener & Son store at 140 Auburn Road, Hawthorn.">
-  <meta name="robots" content="noindex,nofollow">
   <meta name="theme-color" content="#3d4535">
   <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Abril+Fatface&family=Literata:ital,opsz,wght@0,7..72,400;0,7..72,500;1,7..72,400&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400&display=swap" rel="stylesheet">
@@ -12,7 +11,7 @@
 </head>
 <body>
   <a class="skip-link" href="#collection">Skip to the collection</a>
-  <div class="preview-bar" id="previewBanner"><span>Store preview</span><span>Browse & try the bag. Payments are not enabled.</span></div>
+  <div class="preview-bar" id="previewBanner" role="status" hidden><span>Online checkout is temporarily unavailable.</span><span>Please try again later or <a href="mailto:hello@gardenerandson.com">contact the studio</a>.</span></div>
   <div class="utility"><span>Auburn Village · Melbourne</span><span>Collect at the studio · $22 Australian postage on books & tools, including GST</span></div>
   <header class="header">
     <a class="wordmark" href="./" aria-label="Gardener and Son Store home">Gardener & Son<span>THE STUDIO STORE</span></a>
@@ -68,6 +67,6 @@
   <dialog id="productDialog" class="product-dialog" aria-labelledby="productTitle"><button class="close-button" data-close="productDialog" aria-label="Close item details">×</button><div id="productDetail"></div></dialog>
   <dialog id="bagDialog" class="bag-dialog" aria-labelledby="bagTitle"><div class="dialog-header"><h2 id="bagTitle">Your bag</h2><button class="close-button" data-close="bagDialog" aria-label="Close bag">×</button></div><div id="bagItems"></div><div id="bagFooter"></div></dialog>
   <dialog id="checkoutDialog" class="checkout-dialog" aria-labelledby="checkoutTitle"><div class="dialog-header"><h2 id="checkoutTitle">Your order</h2><button class="close-button" data-close="checkoutDialog" aria-label="Close order">×</button></div><div id="checkoutBody"></div></dialog>
-  <dialog id="deliveryDialog" class="info-dialog" aria-labelledby="deliveryTitle"><div class="dialog-header"><h2 id="deliveryTitle">Collection & delivery</h2><button class="close-button" data-close="deliveryDialog" aria-label="Close delivery information">×</button></div><h3>Collect at Auburn</h3><p>Collection is free from our studio at 140 Auburn Road, Hawthorn. Collection is by arrangement after we confirm your order is ready. Please wait for confirmation before coming in.</p><h3>Books & tools by post</h3><p>Postage is $22 per order, including GST, Australia-wide. We dispatch books and tools within 3 business days. Delivery time after dispatch depends on the carrier and destination.</p><p>If your bag includes a garden object, choose collection or place a separate order for the books and tools you would like posted.</p><h3>Garden objects</h3><p>Collection only. Please contact the studio to discuss an individual object before arranging transport.</p><p><a href="customer-care.html#returns">Read our 14-day returns policy</a>.</p></dialog>
+  <dialog id="deliveryDialog" class="info-dialog" aria-labelledby="deliveryTitle"><div class="dialog-header"><h2 id="deliveryTitle">Collection & delivery</h2><button class="close-button" data-close="deliveryDialog" aria-label="Close delivery information">×</button></div><h3>Collect at Auburn</h3><p>Collection is free from our studio at 140 Auburn Road, Hawthorn. Collection is by arrangement after we confirm your order is ready. Please wait for confirmation before coming in.</p><h3>Books & tools by post</h3><p>Postage is $22 per order, including GST, Australia-wide. We dispatch books and tools within 3 business days. Delivery time after dispatch depends on the carrier and destination.</p><p>If your bag includes a garden object or studio goods, choose collection or place a separate order for the books and tools you would like posted.</p><h3>Objects &amp; studio goods</h3><p>Collection only. Please contact the studio to discuss an individual item before arranging transport.</p><p><a href="customer-care.html#returns">Read our 14-day returns policy</a>.</p></dialog>
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
 </body></html>
