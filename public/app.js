@@ -29,27 +29,85 @@ function safeImage(url){
     if(parsed.username||parsed.password||parsed.search||parsed.hash)return '';
     const local=parsed.origin===location.origin&&/^\/assets\/[^/]+\.(?:jpe?g|png|webp)$/i.test(parsed.pathname);
     const photo=parsed.origin==='https://etusezzqkjvbyackadag.supabase.co'&&/^\/storage\/v1\/object\/public\/store-product-photos\/[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}\/[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}\.(?:jpg|png|webp)$/.test(parsed.pathname);
-    return local||photo?esc(parsed.href):'';
+    return local||photo?parsed.href:'';
   }catch{return ''}
 }
-function media(p,detail=false){const image=safeImage(p.image_url||'');const {title,author}=titleParts(p);const n=p.name.length%3;
-  return image?`<div class="${detail?'detail-media':'product-media'}"><img src="${image}" alt="${esc(p.name)}" loading="${detail?'eager':'lazy'}"></div>`:`<div class="${detail?'detail-media':'product-media'} type-art ${esc(p.category)} variant-${n}"><span class="plate-top">${p.category==='books'?'THE GARDEN LIBRARY':'GARDENER & SON'}</span><span class="plate-title">${esc(title)}</span>${author?`<span class="plate-author">${esc(author)}</span>`:''}<span class="plate-bottom">${p.category==='books'?'WORDS FOR THE GARDEN':esc(labels[p.category]||'THE STUDIO')}</span></div>`;
+function productImages(p){
+  const listed=Array.isArray(p.image_urls)?p.image_urls:[];
+  const photos=[...new Set(listed.map(safeImage).filter(Boolean))].slice(0,3);
+  if(!photos.length){
+    const main=safeImage(p.image_url);
+    if(main)photos.push(main);
+  }
+  return photos;
+}
+function photoControls(p,photos,index){
+  const arrow=(direction,path)=>`<button type="button" data-photo-step="${direction}" aria-label="${direction<0?'Previous':'Next'} photo of ${esc(p.name)}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${path}"/></svg></button>`;
+  return `<div class="photo-controls" role="group" aria-label="Photos of ${esc(p.name)}">
+    ${arrow(-1,'M15 5l-7 7 7 7')}
+    <span class="photo-position" role="status" aria-atomic="true">${index+1} / ${photos.length}</span>
+    ${arrow(1,'M9 5l7 7-7 7')}
+  </div>`;
+}
+function media(p,photos,detail=false,index=0){
+  const mediaClass=detail?'detail-media':'product-media';
+  if(photos.length){
+    const alt=photos.length>1?`${p.name}, photo ${index+1} of ${photos.length}`:p.name;
+    return `<div class="${mediaClass}"><img src="${esc(photos[index])}" alt="${esc(alt)}" loading="${detail?'eager':'lazy'}">${detail&&photos.length>1?photoControls(p,photos,index):''}</div>`;
+  }
+  const {title,author}=titleParts(p);const n=p.name.length%3;
+  return `<div class="${mediaClass} type-art ${esc(p.category)} variant-${n}"><span class="plate-top">${p.category==='books'?'THE GARDEN LIBRARY':'GARDENER & SON'}</span><span class="plate-title">${esc(title)}</span>${author?`<span class="plate-author">${esc(author)}</span>`:''}<span class="plate-bottom">${p.category==='books'?'WORDS FOR THE GARDEN':esc(labels[p.category]||'THE STUDIO')}</span></div>`;
+}
+function wireGallery(host,p,photos,index=0){
+  const image=host.querySelector('img'),position=host.querySelector('.photo-position');
+  function move(step){
+    index=(index+step+photos.length)%photos.length;
+    image.src=photos[index];
+    image.alt=`${p.name}, photo ${index+1} of ${photos.length}`;
+    position.textContent=`${index+1} / ${photos.length}`;
+  }
+  for(const button of host.querySelectorAll('[data-photo-step]')){
+    button.onclick=()=>move(Number(button.dataset.photoStep));
+  }
+  // The detail dialog persists across products. Replace its keyboard handler
+  // on each open so arrow keys work from the close button without accumulating.
+  host.onkeydown=event=>{
+    if(event.altKey||event.ctrlKey||event.metaKey||event.shiftKey)return;
+    if(event.key!=='ArrowLeft'&&event.key!=='ArrowRight')return;
+    event.preventDefault();
+    move(event.key==='ArrowLeft'?-1:1);
+  };
+  return ()=>index;
 }
 function stockText(p){return p.stock===null?'Availability to confirm':p.stock===0?'Currently unavailable':p.stock===1?'One available':`${p.stock} available`}
 function renderProducts(){const visible=visibleProducts(products,category,query,sort);$('resultCount').textContent=`${visible.length} ${visible.length===1?'thing':'things'}${category!=='all'?` · ${labels[category]}`:''}`;
-  $('productGrid').innerHTML=visible.slice(0,limit).map(p=>`<button class="product-card" data-product="${esc(p.id)}" aria-label="View ${esc(p.name)}, ${money(p.price_cents)}">${media(p)}<span class="product-info"><span class="product-category">${esc(labels[p.category]||'Studio')}</span><span class="product-name">${esc(p.name)}</span><span class="product-bottom"><span>${money(p.price_cents)}</span><span class="availability">${stockText(p)}</span></span></span></button>`).join('');
+  const cards=visible.slice(0,limit).map(p=>({p,photos:productImages(p)}));
+  const grid=$('productGrid');
+  grid.innerHTML=cards.map(({p,photos})=>{
+    const card=`<button class="product-card" data-product="${esc(p.id)}" aria-label="View ${esc(p.name)}, ${money(p.price_cents)}">${media(p,photos)}<span class="product-info"><span class="product-category">${esc(labels[p.category]||'Studio')}</span><span class="product-name">${esc(p.name)}</span><span class="product-bottom"><span>${money(p.price_cents)}</span><span class="availability">${stockText(p)}</span></span></span></button>`;
+    // Keep the product opener and the gallery buttons as separate focus targets.
+    return photos.length>1?`<div class="product-gallery">${card}<div class="photo-overlay">${photoControls(p,photos,0)}</div></div>`:card;
+  }).join('');
   $('emptyState').hidden=visible.length>0;$('loadMore').hidden=visible.length<=limit;$('loadedCount').textContent=visible.length?`Showing ${Math.min(limit,visible.length)} of ${visible.length}`:'';
-  document.querySelectorAll('[data-product]').forEach(b=>b.onclick=()=>openProduct(b.dataset.product));
+  grid.querySelectorAll('[data-product]').forEach((button,i)=>{
+    const {p,photos}=cards[i];
+    const current=photos.length>1?wireGallery(button.closest('.product-gallery'),p,photos):()=>0;
+    button.onclick=()=>openProduct(p.id,current());
+  });
 }
-function openProduct(id){const p=products.find(p=>p.id===id);if(!p)return;const available=Number.isInteger(p.stock)&&p.stock>0;const subject=encodeURIComponent(`Store enquiry: ${p.name}`);
-  $('productDetail').innerHTML=`<div class="detail-grid">${media(p,true)}<div class="detail-copy"><p class="eyebrow">${esc(labels[p.category])}</p><h2 id="productTitle">${esc(p.name)}</h2><p class="detail-price">${money(p.price_cents)} <small>AUD${taxConfirmed?' · includes GST':''}</small></p>${p.description?`<p class="detail-description">${esc(p.description)}</p>`:''}<div class="detail-meta"><p>${stockText(p)}</p><p>${p.postable?'Collect at Auburn or add $22 postage per order within Australia, including GST.':'Collection from Auburn Village.'}</p>${p.sku?`<p>Studio reference ${esc(p.sku)}</p>`:''}</div>${available?'<button class="button dark" id="addToBag">Add to bag</button>':`<a class="button outline" href="mailto:hello@gardenerandson.com?subject=${subject}">Enquire about this item</a>`}<p class="detail-note">${safeImage(p.image_url)?'':'Photograph to follow. '}${ready?'Availability is confirmed at checkout.':'Checkout is temporarily unavailable. You can still enquire about this item.'}</p></div></div>`;
+function openProduct(id,initial=0){const p=products.find(p=>p.id===id);if(!p)return;
+  const photos=productImages(p),index=initial<photos.length?initial:0;
+  const available=Number.isInteger(p.stock)&&p.stock>0;const subject=encodeURIComponent(`Store enquiry: ${p.name}`);
+  $('productDetail').innerHTML=`<div class="detail-grid">${media(p,photos,true,index)}<div class="detail-copy"><p class="eyebrow">${esc(labels[p.category])}</p><h2 id="productTitle">${esc(p.name)}</h2><p class="detail-price">${money(p.price_cents)} <small>AUD${taxConfirmed?' · includes GST':''}</small></p>${p.description?`<p class="detail-description">${esc(p.description)}</p>`:''}<div class="detail-meta"><p>${stockText(p)}</p><p>${p.postable?'Collect at Auburn or add $22 postage per order within Australia, including GST.':'Collection from Auburn Village.'}</p>${p.sku?`<p>Studio reference ${esc(p.sku)}</p>`:''}</div>${available?'<button class="button dark" id="addToBag">Add to bag</button>':`<a class="button outline" href="mailto:hello@gardenerandson.com?subject=${subject}">Enquire about this item</a>`}<p class="detail-note">${photos.length?'':'Photograph to follow. '}${ready?'Availability is confirmed at checkout.':'Checkout is temporarily unavailable. You can still enquire about this item.'}</p></div></div>`;
+  if(photos.length>1)wireGallery($('productDialog'),p,photos,index);
+  else $('productDialog').onkeydown=null;
   if(available)$('addToBag').onclick=()=>{addToBag(p.id);};$('productDialog').showModal();
 }
 function persistCart(){cart=cleanCart(cart,products).map(row=>({...row,quantity:Math.min(row.quantity,20)}));try{localStorage.setItem('gs-store-bag-v1',JSON.stringify(cart))}catch{}$('bagCount').textContent=cart.reduce((s,r)=>s+r.quantity,0);}
 function addToBag(id){if(hasPaymentAttempt()){ $('productDialog').close();showRecovery();return;}syncSavedCart();const p=products.find(p=>p.id===id);const row=cart.find(r=>r.id===id);if(row&&row.quantity>=Math.min(p.stock,20)){toast('The available quantity is already in your bag.');return;}if(row)row.quantity++;else{if(cart.length>=50){toast('Please check out this bag before adding more items.');return;}cart.push({id,quantity:1});}persistCart();toast('Added to your bag.');$('productDialog').close();}
 function toast(text){$('toast').textContent=text;$('toast').classList.add('show');clearTimeout(toastTimer);toastTimer=setTimeout(()=>$('toast').classList.remove('show'),2600)}
 function renderBag(){if(hasPaymentAttempt()){showRecovery();return;}syncSavedCart();const totals=cartTotals(cart,products);if(!totals.rows.length){$('bagItems').innerHTML='<div class="empty-bag"><h3>A little room for something good.</h3><p>Your bag is empty.</p><button class="button outline" data-close="bagDialog">Explore the store</button></div>';$('bagFooter').innerHTML='';return;}
-  $('bagItems').innerHTML=totals.rows.map(({product:p,quantity})=>{const image=safeImage(p.image_url);return `<div class="bag-item"><div class="bag-image">${image?`<img src="${image}" alt="${esc(p.name)}">`:esc(labels[p.category])}</div><div><h3>${esc(p.name)}</h3><span class="price">${money(p.price_cents*quantity)}</span><div class="bag-item-controls"><div class="qty-control"><button data-qty="${p.id}" data-delta="-1" aria-label="Decrease ${esc(p.name)} quantity">−</button><span>${quantity}</span><button data-qty="${p.id}" data-delta="1" aria-label="Increase ${esc(p.name)} quantity" ${quantity>=Math.min(p.stock,20)?'disabled':''}>+</button></div><button class="remove-button" data-remove="${p.id}">Remove</button></div></div></div>`}).join('');
+  $('bagItems').innerHTML=totals.rows.map(({product:p,quantity})=>{const image=productImages(p)[0];return `<div class="bag-item"><div class="bag-image">${image?`<img src="${esc(image)}" alt="${esc(p.name)}">`:esc(labels[p.category])}</div><div><h3>${esc(p.name)}</h3><span class="price">${money(p.price_cents*quantity)}</span><div class="bag-item-controls"><div class="qty-control"><button data-qty="${p.id}" data-delta="-1" aria-label="Decrease ${esc(p.name)} quantity">−</button><span>${quantity}</span><button data-qty="${p.id}" data-delta="1" aria-label="Increase ${esc(p.name)} quantity" ${quantity>=Math.min(p.stock,20)?'disabled':''}>+</button></div><button class="remove-button" data-remove="${p.id}">Remove</button></div></div></div>`}).join('');
   $('bagFooter').innerHTML=`<div class="bag-summary">${totalsMarkup(totals)}${taxConfirmed?'<p>Item prices include GST.</p>':''}<p>${totals.canShip?'Free Auburn collection or $22 postage within Australia, including GST.':'Your bag contains an item for collection at Auburn.'}</p><button id="beginCheckout" class="button dark">${ready?'Continue to checkout':'Review your bag'}</button>${!ready?'<p>Checkout is temporarily unavailable. No payment will be taken.</p>':''}</div>`;
   document.querySelectorAll('[data-qty]').forEach(b=>b.onclick=()=>{if(hasPaymentAttempt()){showRecovery();return;}syncSavedCart();const row=cart.find(r=>r.id===b.dataset.qty);if(!row){renderBag();return;}row.quantity+=Number(b.dataset.delta);persistCart();renderBag()});document.querySelectorAll('[data-remove]').forEach(b=>b.onclick=()=>{if(hasPaymentAttempt()){showRecovery();return;}syncSavedCart();cart=cart.filter(r=>r.id!==b.dataset.remove);persistCart();renderBag()});$('beginCheckout').onclick=()=>{$('bagDialog').close();openCheckout()};
 }

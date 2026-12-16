@@ -30,4 +30,16 @@
 @media(max-width:1050px){.hero-title{font-size:50px}}
 @media(max-width:760px){.hero-title{font-size:50px;letter-spacing:-1.8px;margin:20px 0}}
 @media(prefers-reduced-motion:reduce){.hero-text{transition:none}}
+
+/* The overlay tracks the 4:5 card photograph, independently of title length. */
+.product-gallery{position:relative;min-width:0}
+.photo-overlay{position:absolute;inset:0 0 auto;aspect-ratio:4/5;pointer-events:none}
+.photo-controls{position:absolute;bottom:10px;left:50%;transform:translateX(-50%);display:flex;align-items:center;color:var(--paper);background:rgba(34,37,31,.8);pointer-events:none}
+.photo-controls button{display:grid;place-items:center;width:44px;height:44px;padding:0;color:inherit;pointer-events:auto}
+.photo-controls button:hover,.photo-controls button:focus-visible{color:var(--green);background:var(--paper)}
+.photo-controls button:focus-visible{outline:2px solid var(--green);outline-offset:-4px}
+.photo-controls svg{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.photo-position{white-space:nowrap;font:12px/1 var(--mono);font-variant-numeric:tabular-nums}
+.detail-media:has(.photo-controls) img{position:absolute;inset:0;object-fit:contain;background:#eee8dc}
+.detail-media .photo-controls{bottom:16px}
 .policy-page{max-width:780px;margin:0 auto;padding:40px 24px 72px}.policy-home{display:inline-block;margin-bottom:64px;font:500 20px var(--serif)}.policy-page h1{font:400 clamp(36px,6vw,58px)/1.12 var(--serif);letter-spacing:-1px;margin:16px 0 48px}.policy-page section{border-top:1px solid var(--line);padding:24px 0}.policy-page h2{font:400 28px/1.2 var(--serif);margin:0 0 16px}.policy-page h3{font:500 19px var(--serif);margin:24px 0 12px}.policy-page p{line-height:1.7;margin:12px 0}.policy-page a{text-decoration:underline;text-underline-offset:3px}.policy-contact{padding-top:24px;border-top:1px solid var(--line)}.footer-line>div{flex-wrap:wrap}
