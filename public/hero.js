@@ -3,6 +3,8 @@ const carousel = document.querySelector('#heroSlideshow');
 const heroTexts = [...document.querySelectorAll('[data-hero-text]')];
 
 if (carousel) {
+  const panel = document.querySelector('.hero-copy');
+  const link = panel.querySelector('[data-hero-link]');
   const slides = [...carousel.querySelectorAll('.hero-slide')];
   const controls = carousel.querySelector('.hero-controls');
   const toggle = carousel.querySelector('[data-hero-toggle]');
@@ -37,15 +39,19 @@ if (carousel) {
       slide.classList.toggle('is-active', i === current);
       slide.setAttribute('aria-hidden', String(i !== current));
     });
-    // Headline copy rotates with its photograph.
+    // The panel, link and photograph always describe the same collection.
     heroTexts.forEach((text, i) => {
       text.classList.toggle('is-active', i === current);
       text.setAttribute('aria-hidden', String(i !== current));
     });
+    const category = heroTexts[current].dataset.heroText;
+    panel.dataset.collection = category;
+    link.dataset.category = category;
+    link.textContent = 'Shop ' + category;
     position.textContent = `${current + 1} / ${slides.length}`;
     // Automatic changes stay quiet; only requested changes are announced.
     if (manual) {
-      announcement.textContent = `Photograph ${current + 1} of ${slides.length}. ${slides[current].querySelector('img').alt}`;
+      announcement.textContent = `${link.textContent}. ${current + 1} of ${slides.length}. ${slides[current].querySelector('img').alt}`;
     }
   }
 
@@ -67,21 +73,23 @@ if (carousel) {
     pointerPauseIntent = null;
     updatePlayback();
   });
-  carousel.addEventListener('focusin', () => {
-    paused = true;
-    updatePlayback();
-  });
-  carousel.addEventListener('pointerenter', event => {
-    if (event.pointerType === 'mouse') {
-      hovered = true;
+  for (const target of [carousel, link]) {
+    target.addEventListener('focusin', () => {
+      paused = true;
+      updatePlayback();
+    });
+    target.addEventListener('pointerenter', event => {
+      if (event.pointerType === 'mouse') {
+        hovered = true;
+        schedule();
+      }
+    });
+    target.addEventListener('pointerleave', () => {
+      hovered = false;
+      pointerPauseIntent = null;
       schedule();
-    }
-  });
-  carousel.addEventListener('pointerleave', () => {
-    hovered = false;
-    pointerPauseIntent = null;
-    schedule();
-  });
+    });
+  }
   document.addEventListener('visibilitychange', schedule);
   window.addEventListener('pagehide', () => window.clearTimeout(timer));
   window.addEventListener('pageshow', schedule);

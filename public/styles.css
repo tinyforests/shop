@@ -10,26 +10,34 @@
 /* The first photograph remains visible when JavaScript is unavailable. */
 .hero-slide{position:absolute;inset:0;opacity:0;visibility:hidden;transition:opacity .8s ease,visibility 0s linear .8s}
 .hero-slide.is-active{opacity:1;visibility:visible;transition-delay:0s}
-.hero-slide-duck img{object-position:53% 65%}
-.hero-caption{position:absolute;z-index:1;bottom:0;left:0;right:0;display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px 18px;padding:45px 20px 18px;color:white;background:linear-gradient(transparent,rgba(0,0,0,.72));font-size:12px;pointer-events:none}
-.has-controls .hero-caption{padding-bottom:78px}
-.hero-controls{position:absolute;z-index:2;bottom:14px;left:20px;right:20px;display:flex;align-items:center;gap:4px;color:var(--paper)}
-.hero-controls button{min-height:44px;padding:8px 11px;border:1px solid rgba(255,250,242,.5);background:rgba(34,37,31,.82);font-size:14px;line-height:1.3}
+.hero-copy{transition:background-color .8s ease;min-width:0}
+.hero-copy[data-collection="books"]{background:#d2dfc4}
+.hero-copy[data-collection="tools"]{background:#e7b79e}
+.hero-copy .hero-footnote{color:var(--green)}
+.hero-slide-tools img{object-position:50% 47%}
+.hero-controls{position:absolute;z-index:2;bottom:0;left:0;right:0;display:flex;align-items:center;gap:6px;padding:48px 22px 20px;color:var(--paper);background:linear-gradient(transparent,rgba(20,24,14,.72))}
+.hero-controls button{min-height:44px;min-width:44px;padding:8px 11px;border:1px solid rgba(255,250,242,.65);background:rgba(34,37,31,.36);font-size:14px;line-height:1.3}
+.hero-controls svg{display:block;width:21px;height:21px;stroke:currentColor;stroke-width:1.45;fill:none}
 .hero-controls button:hover{background:var(--paper);color:var(--green)}
 .hero-controls button:focus-visible{outline:2px solid var(--paper);outline-offset:3px}
 .hero-controls [data-hero-toggle]{min-width:66px}
 .hero-position{margin-right:auto;padding:0 8px;font:12px var(--mono);white-space:nowrap}
-@media(max-width:760px){.hero-controls{left:14px;right:14px}.hero-controls button{padding:8px;font-size:14px}.hero-caption{padding-left:14px;padding-right:14px;font-size:12px}.hero-position{padding:0 4px}}
+@media(max-width:760px){.hero-controls{padding:38px 14px 14px}.hero-position{padding:0 4px}}
 
 .hero-texts{display:grid;margin:0 0 27px}
 .hero-text{grid-area:1/1;opacity:0;visibility:hidden;transition:opacity .8s ease,visibility 0s linear .8s}
 .hero-text.is-active{opacity:1;visibility:visible;transition-delay:0s}
 .hero-text .hero-description{margin-bottom:0}
-.hero-title{font:400 clamp(42px,4.3vw,70px)/1.07 var(--serif);letter-spacing:-2px;margin:24px 0;color:var(--green)}
+.hero-title{font:400 clamp(42px,5.35vw,84px)/1.07 var(--serif);letter-spacing:-.038em;margin:24px 0;color:var(--green)}
 .hero-title em{font-weight:400}
-@media(max-width:1050px){.hero-title{font-size:50px}}
-@media(max-width:760px){.hero-title{font-size:50px;letter-spacing:-1.8px;margin:20px 0}}
-@media(prefers-reduced-motion:reduce){.hero-text{transition:none}}
+@media(max-width:760px){
+  .hero-image{order:-1;min-height:0;height:clamp(240px,74vw,380px)}
+  .hero-copy{padding:25px clamp(22px,6vw,36px)}
+  .hero-title{font-size:clamp(39px,11vw,54px);margin:14px 0}
+  .hero-texts{margin-bottom:18px}
+  .hero-footnote{margin-top:16px}
+}
+@media(prefers-reduced-motion:reduce){.hero-text,.hero-slide,.hero-copy{transition:none}}
 
 /* The overlay tracks the 4:5 card photograph, independently of title length. */
 .product-gallery{position:relative;min-width:0}

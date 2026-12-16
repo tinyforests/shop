@@ -12,7 +12,15 @@ function syncSavedCart(){try{const saved=JSON.parse(localStorage.getItem('gs-sto
 syncSavedCart();
 const dialogs=['productDialog','bagDialog','checkoutDialog','deliveryDialog'];
 for(const id of dialogs){$(id).addEventListener('click',e=>{if(e.target===$(id)){const r=$(id).getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)$(id).close();}});}
-document.addEventListener('click',e=>{const close=e.target.closest('[data-close]');if(close)$(close.dataset.close).close();const nav=e.target.closest('[data-category]');if(nav){setCategory(nav.dataset.category)}const filter=e.target.closest('[data-filter]');if(filter)setCategory(filter.dataset.filter);});
+document.addEventListener('click',e=>{
+  const close=e.target.closest('[data-close]');if(close)$(close.dataset.close).close();
+  const nav=e.target.closest('[data-category]');
+  if(nav){
+    if(nav.hasAttribute('data-hero-link')){query='';$('search').value=''}
+    setCategory(nav.dataset.category);
+  }
+  const filter=e.target.closest('[data-filter]');if(filter)setCategory(filter.dataset.filter);
+});
 $('year').textContent=new Date().getFullYear();
 $('openDelivery').onclick=()=>$('deliveryDialog').showModal();
 $('openBag').onclick=()=>{if(hasPaymentAttempt()){showRecovery();return;}renderBag();$('bagDialog').showModal()};
