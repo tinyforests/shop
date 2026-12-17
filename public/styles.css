@@ -11,7 +11,8 @@
 .hero-slide{position:absolute;inset:0;opacity:0;visibility:hidden;transition:opacity .8s ease,visibility 0s linear .8s}
 .hero-slide.is-active{opacity:1;visibility:visible;transition-delay:0s}
 .hero-copy{transition:background-color .8s ease;min-width:0;overflow-wrap:anywhere}
-.hero-copy[data-collection="books"]{background:#d2dfc4}
+:root{--books-ground:#d2dfc4}
+.hero-copy[data-collection="books"]{background:var(--books-ground)}
 .hero-copy[data-collection="tools"]{background:#e7b79e}
 .hero-copy .hero-footnote{color:var(--green)}
 .hero-copy.studio-colours{background:var(--slide-background);color:var(--slide-foreground)}
@@ -50,6 +51,20 @@
   .hero-footnote{margin-top:16px}
 }
 @media(prefers-reduced-motion:reduce){.hero-text,.hero-slide,.hero-copy{transition:none}}
+
+/* Original studio photos. Fit each real cover to 80% of a 4:5 frame,
+   removing the tabletop without changing any of the photographed artwork. */
+.book-frame,.book-frame>span{display:contents}
+.book-frame[data-cover]{display:block;width:100%;aspect-ratio:4/5;position:relative;overflow:hidden;background:var(--books-ground)}
+.book-frame[data-cover]>span{display:block;position:absolute;inset:0;filter:drop-shadow(1px 3px 3px rgb(35 42 23 / .21))}
+.book-frame[data-cover] img{position:absolute;top:var(--photo-top);left:var(--photo-left);width:var(--photo-width);max-width:none;height:auto;min-height:0;max-height:none;clip-path:var(--cover-outline);transform:none}
+.bag-image:has(.book-frame[data-cover]){background:var(--books-ground)}
+.book-frame[data-cover="purest"]{--photo-width:120.724%;--photo-top:-18.652%;--photo-left:-8.35%;
+  --cover-outline:polygon(20.25% 23.438%,21.25% 23.125%,22.833% 22.625%,67.167% 22.25%,74.667% 22.375%,75.25% 22.5%,78.083% 84%,77.75% 84.25%,55.833% 84.375%,21.833% 84.313%,18.833% 83.75%,18.583% 83.375%,19.25% 50.5%)}
+.book-frame[data-cover="hadfield"]{--photo-width:95.163%;--photo-top:-0.722%;--photo-left:3.648%;
+  --cover-outline:polygon(16.583% 11.688%,17.333% 10.875%,19.25% 10.563%,44.25% 11.125%,51.167% 11.188%,60.333% 11.125%,80.25% 11.5%,81.667% 12%,81.333% 13.125%,81.75% 35.938%,82.333% 59.313%,83.583% 86.563%,82.75% 87.625%,82.667% 88.813%,81.667% 89%,16.917% 89.375%,15.333% 89.063%,14.25% 88.063%,13.833% 86.438%,15.167% 52.75%,16.083% 24.375%)}
+.book-frame[data-cover="pansies"]{--photo-width:108.011%;--photo-top:-10.306%;--photo-left:-1.44%;
+  --cover-outline:polygon(18.417% 19.188%,19.583% 18.063%,21.167% 17.625%,74.917% 17.688%,76.083% 17.875%,76.5% 18.938%,78.333% 84.688%,77.917% 86.25%,76.917% 86.75%,20.583% 87.063%,18.25% 86.563%,16.917% 85.375%,18.333% 24.125%)}
 
 /* Reuse the printed cover inside the photograph, leaving gallery arrows on top. */
 .book-rollover{position:absolute;inset:0;overflow:hidden;pointer-events:none;opacity:0;transition:opacity .2s ease;container-type:inline-size;padding-block:64px 46px}

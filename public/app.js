@@ -57,12 +57,24 @@ function photoControls(p,photos,index){
     ${arrow(1,'M9 5l7 7-7 7')}
   </div>`;
 }
+// Match immutable upload filenames so a replacement or second view
+// automatically returns to the normal photograph layout.
+const originalCovers=new Map([
+  ['6966f8d9-dfac-42b6-9a7f-b71131185f6a.jpg','purest'],
+  ['39de3744-a345-4fe2-b987-fbe7b34b2d4f.jpg','hadfield'],
+  ['cbb65431-4993-4724-bb30-544590afa829.jpg','pansies'],
+]);
+function coverFrame(p,src,image){
+  if(p.category!=='books')return image;
+  const cover=originalCovers.get(src.split('/').pop());
+  return `<span class="book-frame"${cover?` data-cover="${cover}"`:''}><span>${image}</span></span>`;
+}
 function media(p,photos,detail=false,index=0){
   const mediaClass=detail?'detail-media':'product-media';
   if(photos.length){
     const alt=photos.length>1?`${p.name}, photo ${index+1} of ${photos.length}`:p.name;
     const rollover=!detail&&p.category==='books'?typeArt(p,'book-rollover',true):'';
-    return `<div class="${mediaClass}"><img src="${esc(photos[index])}" alt="${esc(alt)}" loading="${detail?'eager':'lazy'}">${rollover}${detail&&photos.length>1?photoControls(p,photos,index):''}</div>`;
+    return `<div class="${mediaClass}">${coverFrame(p,photos[index],`<img src="${esc(photos[index])}" alt="${esc(alt)}" loading="${detail?'eager':'lazy'}">`)}${rollover}${detail&&photos.length>1?photoControls(p,photos,index):''}</div>`;
   }
   return typeArt(p,mediaClass);
 }
@@ -78,6 +90,12 @@ function wireGallery(host,p,photos,index=0){
   function move(step){
     index=(index+step+photos.length)%photos.length;
     image.src=photos[index];
+    const frame=image.closest('.book-frame');
+    if(frame){
+      const cover=originalCovers.get(photos[index].split('/').pop());
+      if(cover)frame.dataset.cover=cover;
+      else delete frame.dataset.cover;
+    }
     image.alt=`${p.name}, photo ${index+1} of ${photos.length}`;
     position.textContent=`${index+1} / ${photos.length}`;
   }
@@ -123,7 +141,7 @@ function persistCart(){cart=cleanCart(cart,products).map(row=>({...row,quantity:
 function addToBag(id){if(hasPaymentAttempt()){ $('productDialog').close();showRecovery();return;}syncSavedCart();const p=products.find(p=>p.id===id);const row=cart.find(r=>r.id===id);if(row&&row.quantity>=Math.min(p.stock,20)){toast('The available quantity is already in your bag.');return;}if(row)row.quantity++;else{if(cart.length>=50){toast('Please check out this bag before adding more items.');return;}cart.push({id,quantity:1});}persistCart();toast('Added to your bag.');$('productDialog').close();}
 function toast(text){$('toast').textContent=text;$('toast').classList.add('show');clearTimeout(toastTimer);toastTimer=setTimeout(()=>$('toast').classList.remove('show'),2600)}
 function renderBag(){if(hasPaymentAttempt()){showRecovery();return;}syncSavedCart();const totals=cartTotals(cart,products);if(!totals.rows.length){$('bagItems').innerHTML='<div class="empty-bag"><h3>A little room for something good.</h3><p>Your bag is empty.</p><button class="button outline" data-close="bagDialog">Explore the store</button></div>';$('bagFooter').innerHTML='';return;}
-  $('bagItems').innerHTML=totals.rows.map(({product:p,quantity})=>{const image=productImages(p)[0];return `<div class="bag-item"><div class="bag-image">${image?`<img src="${esc(image)}" alt="${esc(p.name)}">`:esc(labels[p.category])}</div><div><h3>${esc(p.name)}</h3><span class="price">${money(p.price_cents*quantity)}</span><div class="bag-item-controls"><div class="qty-control"><button data-qty="${p.id}" data-delta="-1" aria-label="Decrease ${esc(p.name)} quantity">−</button><span>${quantity}</span><button data-qty="${p.id}" data-delta="1" aria-label="Increase ${esc(p.name)} quantity" ${quantity>=Math.min(p.stock,20)?'disabled':''}>+</button></div><button class="remove-button" data-remove="${p.id}">Remove</button></div></div></div>`}).join('');
+  $('bagItems').innerHTML=totals.rows.map(({product:p,quantity})=>{const image=productImages(p)[0];return `<div class="bag-item"><div class="bag-image">${image?coverFrame(p,image,`<img src="${esc(image)}" alt="${esc(p.name)}">`):esc(labels[p.category])}</div><div><h3>${esc(p.name)}</h3><span class="price">${money(p.price_cents*quantity)}</span><div class="bag-item-controls"><div class="qty-control"><button data-qty="${p.id}" data-delta="-1" aria-label="Decrease ${esc(p.name)} quantity">−</button><span>${quantity}</span><button data-qty="${p.id}" data-delta="1" aria-label="Increase ${esc(p.name)} quantity" ${quantity>=Math.min(p.stock,20)?'disabled':''}>+</button></div><button class="remove-button" data-remove="${p.id}">Remove</button></div></div></div>`}).join('');
   $('bagFooter').innerHTML=`<div class="bag-summary">${totalsMarkup(totals)}${taxConfirmed?'<p>Item prices include GST.</p>':''}<p>${totals.canShip?'Free Auburn collection or $22 postage within Australia, including GST.':'Your bag contains an item for collection at Auburn.'}</p><button id="beginCheckout" class="button dark">${ready?'Continue to checkout':'Review your bag'}</button>${!ready?'<p>Checkout is temporarily unavailable. No payment will be taken.</p>':''}</div>`;
   document.querySelectorAll('[data-qty]').forEach(b=>b.onclick=()=>{if(hasPaymentAttempt()){showRecovery();return;}syncSavedCart();const row=cart.find(r=>r.id===b.dataset.qty);if(!row){renderBag();return;}row.quantity+=Number(b.dataset.delta);persistCart();renderBag()});document.querySelectorAll('[data-remove]').forEach(b=>b.onclick=()=>{if(hasPaymentAttempt()){showRecovery();return;}syncSavedCart();cart=cart.filter(r=>r.id!==b.dataset.remove);persistCart();renderBag()});$('beginCheckout').onclick=()=>{$('bagDialog').close();openCheckout()};
 }

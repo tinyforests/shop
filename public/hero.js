@@ -138,6 +138,7 @@ if (carousel) {
       const matches = rows.filter(row => row?.category === category);
       if (matches.length !== 1 || !validContent(matches[0])) continue;
       custom.set(category, matches[0]);
+      if (category === 'books') document.documentElement.style.setProperty('--books-ground', matches[0].background);
       populateText(group, matches[0]);
     }
     // The visitor may have changed slides while the request was in flight.
