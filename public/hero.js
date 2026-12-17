@@ -2,6 +2,51 @@
 const carousel = document.querySelector('#heroSlideshow');
 const heroTexts = [...document.querySelectorAll('[data-hero-text]')];
 
+// Only public covers are read here. The photo in the HTML stays in place
+// until the new image loads, including when the gallery is offline.
+const photoOrigin = 'https://etusezzqkjvbyackadag.supabase.co';
+const publicKey = 'sb_publishable_l39cEER1HlCOOZ_rBXS9HQ_EElvijk5';
+const coverRoot = photoOrigin + '/storage/v1/object/public/shop-hero-photos/';
+const uuid = '[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}';
+const coverPath = new RegExp('^' + uuid + '/' + uuid + '\\.jpg$');
+const coverDescriptions = new Map([
+  ['objects', 'Garden objects selected by Gardener & Son'],
+  ['books', 'Books from the Gardener & Son garden library'],
+  ['tools', 'Garden tools selected by Gardener & Son']
+]);
+
+async function loadStudioCovers(slides) {
+  const response = await fetch(photoOrigin + '/rest/v1/rpc/shop_hero_photos', {
+    method: 'POST',
+    headers: { apikey: publicKey, 'Content-Type': 'application/json' },
+    body: '{}', credentials: 'omit', redirect: 'error', referrerPolicy: 'no-referrer', cache: 'no-store'
+  });
+  if (!response.ok) return;
+  const rows = await response.json();
+  if (!Array.isArray(rows)) return;
+  for (const [i, slide] of slides.entries()) {
+    const category = heroTexts[i]?.dataset.heroText;
+    if (!coverDescriptions.has(category)) continue;
+    const matches = rows.filter(row => row?.category === category);
+    if (matches.length !== 1) continue;
+    const url = matches[0].image_url;
+    if (typeof url !== 'string' || !url.startsWith(coverRoot) || !coverPath.test(url.slice(coverRoot.length))) continue;
+    const original = slide.querySelector('img');
+    if (!original) continue;
+    const photo = new Image();
+    photo.alt = coverDescriptions.get(category);
+    photo.referrerPolicy = 'no-referrer';
+    photo.decoding = 'async';
+    photo.dataset.studioCover = category;
+    photo.onload = () => {
+      if (photo.naturalWidth && photo.naturalHeight && original.parentNode === slide) {
+        original.replaceWith(photo);
+      }
+    };
+    photo.src = url;
+  }
+}
+
 if (carousel) {
   const panel = document.querySelector('.hero-copy');
   const link = panel.querySelector('[data-hero-link]');
@@ -45,13 +90,15 @@ if (carousel) {
       text.setAttribute('aria-hidden', String(i !== current));
     });
     const category = heroTexts[current].dataset.heroText;
-    panel.dataset.collection = category;
-    link.dataset.category = category;
-    link.textContent = 'Shop ' + category;
+    if (link && category) {
+      panel.dataset.collection = category;
+      link.dataset.category = category;
+      link.textContent = 'Shop ' + category;
+    }
     position.textContent = `${current + 1} / ${slides.length}`;
     // Automatic changes stay quiet; only requested changes are announced.
     if (manual) {
-      announcement.textContent = `${link.textContent}. ${current + 1} of ${slides.length}. ${slides[current].querySelector('img').alt}`;
+      announcement.textContent = `${link?.textContent || 'Photograph'}. ${current + 1} of ${slides.length}. ${slides[current].querySelector('img').alt}`;
     }
   }
 
@@ -73,7 +120,7 @@ if (carousel) {
     pointerPauseIntent = null;
     updatePlayback();
   });
-  for (const target of [carousel, link]) {
+  for (const target of [carousel, link].filter(Boolean)) {
     target.addEventListener('focusin', () => {
       paused = true;
       updatePlayback();
@@ -103,4 +150,5 @@ if (carousel) {
   controls.hidden = false;
   carousel.classList.add('has-controls');
   updatePlayback();
+  if (link) loadStudioCovers(slides).catch(() => { /* Keep the original photographs. */ });
 }
