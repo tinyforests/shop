@@ -40,6 +40,30 @@ function safeImage(url){
     return local||photo?parsed.href:'';
   }catch{return ''}
 }
+// Counter's three green-background previews have retouched lettering.
+// Display the corresponding original photograph inside the cover frame.
+// This mapping only applies to those uploads, never to a later replacement.
+const coverSources=new Map([
+  ['0e452c29-5ac5-4a3e-bc8c-19f0d5f2fa7f.jpg','cbb65431-4993-4724-bb30-544590afa829.jpg'],
+  ['78ed460f-cd34-463d-b0e9-aa935aa10b6d.jpg','39de3744-a345-4fe2-b987-fbe7b34b2d4f.jpg'],
+  ['9edd7ba6-2369-4d6a-9560-85e352fa9471.jpg','6966f8d9-dfac-42b6-9a7f-b71131185f6a.jpg'],
+]);
+const coverFallbacks=new Map();
+function bookSource(src){
+  const file=src.split('/').pop();
+  const original=coverSources.get(file);
+  if(!original)return src;
+  const url=src.slice(0,-file.length)+original;
+  coverFallbacks.set(url,src);
+  return url;
+}
+document.addEventListener('error',event=>{
+  const img=event.target;
+  const fallback=coverFallbacks.get(img.src);
+  if(!fallback||!img.closest('.book-frame'))return;
+  delete img.closest('.book-frame').dataset.cover;
+  img.src=fallback;
+},true);
 function productImages(p){
   const listed=Array.isArray(p.image_urls)?p.image_urls:[];
   const photos=[...new Set(listed.map(safeImage).filter(Boolean))].slice(0,3);
@@ -47,7 +71,7 @@ function productImages(p){
     const main=safeImage(p.image_url);
     if(main)photos.push(main);
   }
-  return photos;
+  return p.category==='books' ? photos.map(bookSource) : photos;
 }
 function photoControls(p,photos,index){
   const arrow=(direction,path)=>`<button type="button" data-photo-step="${direction}" aria-label="${direction<0?'Previous':'Next'} photo of ${esc(p.name)}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${path}"/></svg></button>`;
