@@ -61,13 +61,20 @@ function media(p,photos,detail=false,index=0){
   const mediaClass=detail?'detail-media':'product-media';
   if(photos.length){
     const alt=photos.length>1?`${p.name}, photo ${index+1} of ${photos.length}`:p.name;
-    return `<div class="${mediaClass}"><img src="${esc(photos[index])}" alt="${esc(alt)}" loading="${detail?'eager':'lazy'}">${detail&&photos.length>1?photoControls(p,photos,index):''}</div>`;
+    const rollover=!detail&&p.category==='books'?typeArt(p,'book-rollover',true):'';
+    return `<div class="${mediaClass}"><img src="${esc(photos[index])}" alt="${esc(alt)}" loading="${detail?'eager':'lazy'}">${rollover}${detail&&photos.length>1?photoControls(p,photos,index):''}</div>`;
   }
+  return typeArt(p,mediaClass);
+}
+function typeArt(p,mediaClass,decorative=false){
   const {title,author}=titleParts(p);const n=p.name.length%3;
-  return `<div class="${mediaClass} type-art ${esc(p.category)} variant-${n}"><span class="plate-top">${p.category==='books'?'THE GARDEN LIBRARY':'GARDENER & SON'}</span><span class="plate-title">${esc(title)}</span>${author?`<span class="plate-author">${esc(author)}</span>`:''}<span class="plate-bottom">${p.category==='books'?'WORDS FOR THE GARDEN':esc(labels[p.category]||'THE STUDIO')}</span></div>`;
+  return `<div class="${mediaClass} type-art ${esc(p.category)} variant-${n}"${decorative?' aria-hidden="true"':''}><span class="plate-top">${p.category==='books'?'THE GARDEN LIBRARY':'GARDENER & SON'}</span><span class="plate-title">${esc(title)}</span>${author?`<span class="plate-author">${esc(author)}</span>`:''}<span class="plate-bottom">${p.category==='books'?'WORDS FOR THE GARDEN':esc(labels[p.category]||'THE STUDIO')}</span></div>`;
 }
 function wireGallery(host,p,photos,index=0){
   const image=host.querySelector('img'),position=host.querySelector('.photo-position');
+  const rollover=host.querySelector('.book-rollover');
+  // Let the keyboard user see each photo while keeping focus on the opener.
+  if(rollover)rollover.closest('[data-product]').addEventListener('blur',()=>{rollover.hidden=false});
   function move(step){
     index=(index+step+photos.length)%photos.length;
     image.src=photos[index];
@@ -83,6 +90,7 @@ function wireGallery(host,p,photos,index=0){
     if(event.altKey||event.ctrlKey||event.metaKey||event.shiftKey)return;
     if(event.key!=='ArrowLeft'&&event.key!=='ArrowRight')return;
     event.preventDefault();
+    if(rollover&&event.target.matches('[data-product]'))rollover.hidden=true;
     move(event.key==='ArrowLeft'?-1:1);
   };
   return ()=>index;

@@ -51,6 +51,26 @@
 }
 @media(prefers-reduced-motion:reduce){.hero-text,.hero-slide,.hero-copy{transition:none}}
 
+/* Reuse the printed cover inside the photograph, leaving gallery arrows on top. */
+.book-rollover{position:absolute;inset:0;overflow:hidden;pointer-events:none;opacity:0;transition:opacity .2s ease;container-type:inline-size;padding-block:64px 46px}
+.book-rollover .plate-title{font-size:min(24px,11cqw)}
+.book-rollover .plate-author{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;overflow-wrap:anywhere;max-width:100%}
+.product-gallery .book-rollover{padding-bottom:60px}
+.product-gallery .book-rollover .plate-bottom{display:none}
+.product-card:focus-visible .book-rollover{opacity:1}
+@media(hover:hover) and (pointer:fine){.product-card:hover .book-rollover{opacity:1}}
+.product-gallery:has(.photo-controls button:is(:hover,:focus-visible)) .book-rollover{opacity:0}
+@media(max-width:760px){
+  .book-rollover{padding-block:48px 35px}
+  .book-rollover .plate-title{font-size:min(19px,11cqw)}
+}
+@media(max-width:430px){
+  .book-rollover{padding-top:36px}
+  .book-rollover .plate-top{top:9px;padding-block:4px;font-size:7px;letter-spacing:.08em}
+  .book-rollover .plate-title{line-height:1.15}
+  .book-rollover .plate-author{font-size:10px;line-height:1.2;margin-top:5px}
+}
+@media(max-width:360px){.book-rollover .plate-author{-webkit-line-clamp:1}}
 /* The overlay tracks the 4:5 card photograph, independently of title length. */
 .product-gallery{position:relative;min-width:0}
 .photo-overlay{position:absolute;inset:0 0 auto;aspect-ratio:4/5;pointer-events:none}
