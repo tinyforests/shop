@@ -103,8 +103,8 @@ function media(p,photos,detail=false,index=0){
   return typeArt(p,mediaClass);
 }
 function typeArt(p,mediaClass,decorative=false){
-  const {title,author}=titleParts(p);const n=p.name.length%3;
-  return `<div class="${mediaClass} type-art ${esc(p.category)} variant-${n}"${decorative?' aria-hidden="true"':''}><span class="plate-top">${p.category==='books'?'THE GARDEN LIBRARY':'GARDENER & SON'}</span><span class="plate-title">${esc(title)}</span>${author?`<span class="plate-author">${esc(author)}</span>`:''}<span class="plate-bottom">${p.category==='books'?'WORDS FOR THE GARDEN':esc(labels[p.category]||'THE STUDIO')}</span></div>`;
+  const {title,author}=titleParts(p);
+  return `<div class="${mediaClass} type-art ${esc(p.category)}"${decorative?' aria-hidden="true"':''}><span class="plate-top">${p.category==='books'?'THE GARDEN LIBRARY':'GARDENER & SON'}</span><span class="plate-title">${esc(title)}</span>${author?`<span class="plate-author">${esc(author)}</span>`:''}<span class="plate-bottom">${p.category==='books'?'WORDS FOR THE GARDEN':esc(labels[p.category]||'THE STUDIO')}</span></div>`;
 }
 function wireGallery(host,p,photos,index=0){
   const image=host.querySelector('img'),position=host.querySelector('.photo-position');

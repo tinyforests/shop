@@ -138,7 +138,12 @@ if (carousel) {
       const matches = rows.filter(row => row?.category === category);
       if (matches.length !== 1 || !validContent(matches[0])) continue;
       custom.set(category, matches[0]);
-      if (category === 'books') document.documentElement.style.setProperty('--books-ground', matches[0].background);
+      // Keep tiles and the selected panel in sync when a steward changes a pair.
+      if (coverDescriptions.has(category)) {
+        const palette = document.documentElement.style;
+        palette.setProperty('--' + category + '-ground', matches[0].background);
+        palette.setProperty('--' + category + '-text', matches[0].foreground);
+      }
       populateText(group, matches[0]);
     }
     // The visitor may have changed slides while the request was in flight.
