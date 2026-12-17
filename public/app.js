@@ -5,7 +5,7 @@ const config=window.STORE_CONFIG||{mode:'preview',apiUrl:''};
 const money=c=>new Intl.NumberFormat('en-AU',{style:'currency',currency:'AUD',maximumFractionDigits:c%100?2:0}).format(c/100);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const labels={books:'Books',objects:'Objects',tools:'Tools',studio:'Studio goods'};
-let products=[],category='all',query='',sort='curated',limit=24,cart=[],fulfilment='pickup',ready=false,taxConfirmed=false,squareCard=null,squareConfig=null,toastTimer,paymentBusy=false,statusBusy=false,checkoutSnapshot=null;
+let products=[],category='all',query='',sort='recent',limit=24,cart=[],fulfilment='pickup',ready=false,taxConfirmed=false,squareCard=null,squareConfig=null,toastTimer,paymentBusy=false,statusBusy=false,checkoutSnapshot=null;
 let receiptState=null; // Page memory only; never save this bearer URL to browser storage.
 const attempts=createAttemptStore({getItem:key=>localStorage.getItem(key),setItem:(key,value)=>localStorage.setItem(key,value),removeItem:key=>localStorage.removeItem(key)});
 function syncSavedCart(){try{const saved=JSON.parse(localStorage.getItem('gs-store-bag-v1')||'[]');cart=Array.isArray(saved)?saved:[];}catch{cart=[]}}

@@ -1,9 +1,15 @@
 export const SHIPPING_CENTS = 2200;
-export function visibleProducts(products, category='all', query='', sort='curated') {
+export function visibleProducts(products, category='all', query='', sort='recent') {
   const q=query.toLocaleLowerCase('en-AU').trim();
   const result=products.filter(p=>(category==='all'||p.category===category)&&(!q||`${p.name} ${p.sku||''} ${p.description||''}`.toLocaleLowerCase('en-AU').includes(q)));
-  const compare={ 'price-low':(a,b)=>a.price_cents-b.price_cents,'price-high':(a,b)=>b.price_cents-a.price_cents,name:(a,b)=>a.name.localeCompare(b.name)}[sort];
-  return compare?result.sort(compare):result.sort((a,b)=>(a.rank??999)-(b.rank??999));
+  // The catalogue supplies newest first. Filtering preserves that order.
+  const compare={
+    'price-low':(a,b)=>a.price_cents-b.price_cents,
+    'price-high':(a,b)=>b.price_cents-a.price_cents,
+    name:(a,b)=>a.name.localeCompare(b.name),
+    curated:(a,b)=>(a.rank??999)-(b.rank??999)
+  }[sort];
+  return compare?result.sort(compare):result;
 }
 export function cleanCart(cart, products) {
   if(!Array.isArray(cart))return [];
