@@ -2,8 +2,8 @@
 const carousel = document.querySelector('#heroSlideshow');
 const heroTexts = [...document.querySelectorAll('[data-hero-text]')];
 
-// Only public covers are read here. The photo in the HTML stays in place
-// until the new image loads, including when the gallery is offline.
+// Read public content and photos independently. If either is unavailable
+// the shop can still show the corresponding originals from the HTML.
 const photoOrigin = 'https://etusezzqkjvbyackadag.supabase.co';
 const publicKey = 'sb_publishable_l39cEER1HlCOOZ_rBXS9HQ_EElvijk5';
 const coverRoot = photoOrigin + '/storage/v1/object/public/shop-hero-photos/';
@@ -15,15 +15,19 @@ const coverDescriptions = new Map([
   ['tools', 'Garden tools selected by Gardener & Son']
 ]);
 
-async function loadStudioCovers(slides) {
-  const response = await fetch(photoOrigin + '/rest/v1/rpc/shop_hero_photos', {
+async function readHomepage(rpc) {
+  const response = await fetch(photoOrigin + '/rest/v1/rpc/' + rpc, {
     method: 'POST',
     headers: { apikey: publicKey, 'Content-Type': 'application/json' },
     body: '{}', credentials: 'omit', redirect: 'error', referrerPolicy: 'no-referrer', cache: 'no-store'
   });
-  if (!response.ok) return;
+  if (!response.ok) return [];
   const rows = await response.json();
-  if (!Array.isArray(rows)) return;
+  return Array.isArray(rows) ? rows : [];
+}
+
+async function loadStudioCovers(slides) {
+  const rows = await readHomepage('shop_hero_photos');
   for (const [i, slide] of slides.entries()) {
     const category = heroTexts[i]?.dataset.heroText;
     if (!coverDescriptions.has(category)) continue;
@@ -47,12 +51,55 @@ async function loadStudioCovers(slides) {
   }
 }
 
+const textLimits = { eyebrow: 45, title: 32, emphasis: 32, description: 220, button_label: 28, footnote: 60 };
+function luminance(hex) {
+  const [red, green, blue] = hex.slice(1).match(/../g).map(pair => {
+    const c = parseInt(pair, 16) / 255;
+    return c <= .04045 ? c / 12.92 : ((c + .055) / 1.055) ** 2.4;
+  });
+  return .2126 * red + .7152 * green + .0722 * blue;
+}
+
+function validContent(row) {
+  // Revision zero matches the built-in slide. Avoid restyling it on load.
+  if (!Number.isSafeInteger(row.revision) || row.revision <= 0) return false;
+  for (const [key, max] of Object.entries(textLimits)) {
+    const value = row[key];
+    if (typeof value !== 'string' || [...value].length > max || /[\u0000-\u001f\u007f]/.test(value)) return false;
+  }
+  if (!row.title.trim() || !row.button_label.trim()) return false;
+  const colours = [row.background, row.foreground];
+  if (!colours.every(value => typeof value === 'string' && /^#[0-9a-f]{6}$/i.test(value))) return false;
+  const [a, b] = colours.map(luminance);
+  return (Math.max(a, b) + .05) / (Math.min(a, b) + .05) >= 4.5;
+}
+
+function optionalText(element, text) {
+  element.textContent = text;
+  element.hidden = !text.trim();
+}
+
+function populateText(group, row) {
+  optionalText(group.querySelector('.eyebrow'), row.eyebrow);
+  optionalText(group.querySelector('.hero-description'), row.description);
+  const title = group.querySelector('.hero-title');
+  title.textContent = row.title;
+  if (row.emphasis.trim()) {
+    const emphasis = document.createElement('em');
+    emphasis.textContent = row.emphasis;
+    title.append(document.createElement('br'), emphasis);
+  }
+  title.classList.toggle('long-heading', Math.max(row.title.length, row.emphasis.length) > 17);
+}
+
 if (carousel) {
   const panel = document.querySelector('.hero-copy');
   const link = panel.querySelector('[data-hero-link]');
   const slides = [...carousel.querySelectorAll('.hero-slide')];
   const controls = carousel.querySelector('.hero-controls');
-  const toggle = carousel.querySelector('[data-hero-toggle]');
+  const footnote = panel.querySelector('.hero-footnote');
+  const originalFootnote = footnote.textContent;
+  const custom = new Map();
   const position = carousel.querySelector('.hero-position');
   const announcement = carousel.querySelector('[data-hero-announcement]');
   const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
@@ -60,7 +107,6 @@ if (carousel) {
   let paused = reducedMotion.matches;
   let hovered = false;
   let timer;
-  let pointerPauseIntent = null;
 
   function schedule() {
     window.clearTimeout(timer);
@@ -72,10 +118,31 @@ if (carousel) {
     }
   }
 
-  function updatePlayback() {
-    toggle.textContent = paused ? 'Play' : 'Pause';
-    toggle.setAttribute('aria-label', paused ? 'Play slideshow' : 'Pause slideshow');
-    schedule();
+  function showDetails() {
+    const category = heroTexts[current].dataset.heroText;
+    if (!link || !category) return;
+    const row = custom.get(category);
+    panel.dataset.collection = category;
+    panel.classList.toggle('studio-colours', !!row);
+    panel.style.setProperty('--slide-background', row?.background || '');
+    panel.style.setProperty('--slide-foreground', row?.foreground || '');
+    link.dataset.category = category;
+    link.textContent = row?.button_label ?? 'Shop ' + category;
+    optionalText(footnote, row?.footnote ?? originalFootnote);
+  }
+
+  async function loadContent() {
+    const rows = await readHomepage('shop_hero_content');
+    for (const group of heroTexts) {
+      const category = group.dataset.heroText;
+      const matches = rows.filter(row => row?.category === category);
+      if (matches.length !== 1 || !validContent(matches[0])) continue;
+      custom.set(category, matches[0]);
+      populateText(group, matches[0]);
+    }
+    // The visitor may have changed slides while the request was in flight.
+    panel.classList.toggle('has-custom-content', custom.size > 0);
+    showDetails();
   }
 
   function show(index, manual = false) {
@@ -89,12 +156,7 @@ if (carousel) {
       text.classList.toggle('is-active', i === current);
       text.setAttribute('aria-hidden', String(i !== current));
     });
-    const category = heroTexts[current].dataset.heroText;
-    if (link && category) {
-      panel.dataset.collection = category;
-      link.dataset.category = category;
-      link.textContent = 'Shop ' + category;
-    }
+    showDetails();
     position.textContent = `${current + 1} / ${slides.length}`;
     // Automatic changes stay quiet; only requested changes are announced.
     if (manual) {
@@ -105,25 +167,17 @@ if (carousel) {
   function move(step) {
     paused = true;
     show(current + step, true);
-    updatePlayback();
+    schedule();
   }
 
   carousel.querySelector('[data-hero-previous]').addEventListener('click', () => move(-1));
   carousel.querySelector('[data-hero-next]').addEventListener('click', () => move(1));
 
-  // Preserve the clicked intent: focusing the control also pauses rotation.
-  toggle.addEventListener('pointerdown', () => { pointerPauseIntent = !paused; });
-  toggle.addEventListener('pointercancel', () => { pointerPauseIntent = null; });
-  toggle.addEventListener('keydown', () => { pointerPauseIntent = null; });
-  toggle.addEventListener('click', () => {
-    paused = pointerPauseIntent ?? !paused;
-    pointerPauseIntent = null;
-    updatePlayback();
-  });
-  for (const target of [carousel, link].filter(Boolean)) {
+  // Keyboard focus and manual navigation stop rotation for reading.
+  for (const target of [carousel, panel]) {
     target.addEventListener('focusin', () => {
       paused = true;
-      updatePlayback();
+      schedule();
     });
     target.addEventListener('pointerenter', event => {
       if (event.pointerType === 'mouse') {
@@ -133,7 +187,6 @@ if (carousel) {
     });
     target.addEventListener('pointerleave', () => {
       hovered = false;
-      pointerPauseIntent = null;
       schedule();
     });
   }
@@ -143,12 +196,15 @@ if (carousel) {
   reducedMotion.addEventListener('change', event => {
     if (event.matches) {
       paused = true;
-      updatePlayback();
+      schedule();
     }
   });
 
   controls.hidden = false;
   carousel.classList.add('has-controls');
-  updatePlayback();
-  if (link) loadStudioCovers(slides).catch(() => { /* Keep the original photographs. */ });
+  schedule();
+  if (link) {
+    loadStudioCovers(slides).catch(() => { /* Keep the original photographs. */ });
+    loadContent().catch(() => { /* Keep the original wording and colours. */ });
+  }
 }
