@@ -73,26 +73,26 @@
 .book-frame[data-cover="pansies"]{--photo-width:108.011%;--photo-top:-10.306%;--photo-left:-1.44%;
   --cover-outline:polygon(18.417% 19.188%,19.583% 18.063%,21.167% 17.625%,74.917% 17.688%,76.083% 17.875%,76.5% 18.938%,78.333% 84.688%,77.917% 86.25%,76.917% 86.75%,20.583% 87.063%,18.25% 86.563%,16.917% 85.375%,18.333% 24.125%)}
 
-/* Reuse the printed cover inside the photograph, leaving gallery arrows on top. */
-.book-rollover{position:absolute;inset:0;overflow:hidden;pointer-events:none;opacity:0;transition:opacity .2s ease;container-type:inline-size;padding-block:64px 46px}
-.book-rollover .plate-title{font-size:min(24px,11cqw)}
-.book-rollover .plate-author{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;overflow-wrap:anywhere;max-width:100%}
-.product-gallery .book-rollover{padding-bottom:60px}
-.product-gallery .book-rollover .plate-bottom{display:none}
-.product-card:focus-visible .book-rollover{opacity:1}
-@media(hover:hover) and (pointer:fine){.product-card:hover .book-rollover{opacity:1}}
-.product-gallery:has(.photo-controls button:is(:hover,:focus-visible)) .book-rollover{opacity:0}
+/* Reuse each collection’s text tile over the photograph, leaving gallery arrows on top. */
+.product-rollover{position:absolute;inset:0;overflow:hidden;pointer-events:none;opacity:0;transition:opacity .2s ease;container-type:inline-size;padding-block:64px 46px}
+.product-rollover .plate-title{font-size:min(24px,11cqw)}
+.product-rollover .plate-author{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;overflow-wrap:anywhere;max-width:100%}
+.product-gallery .product-rollover{padding-bottom:60px}
+.product-gallery .product-rollover .plate-bottom{display:none}
+.product-card:focus-visible .product-rollover{opacity:1}
+@media(hover:hover) and (pointer:fine){.product-card:hover .product-rollover{opacity:1}}
+.product-gallery:has(.photo-controls button:is(:hover,:focus-visible)) .product-rollover{opacity:0}
 @media(max-width:760px){
-  .book-rollover{padding-block:48px 35px}
-  .book-rollover .plate-title{font-size:min(19px,11cqw)}
+  .product-rollover{padding-block:48px 35px}
+  .product-rollover .plate-title{font-size:min(19px,11cqw)}
 }
 @media(max-width:430px){
-  .book-rollover{padding-top:36px}
-  .book-rollover .plate-top{top:9px;padding-block:4px;font-size:7px;letter-spacing:.08em}
-  .book-rollover .plate-title{line-height:1.15}
-  .book-rollover .plate-author{font-size:10px;line-height:1.2;margin-top:5px}
+  .product-rollover{padding-top:36px}
+  .product-rollover .plate-top{top:9px;padding-block:4px;font-size:7px;letter-spacing:.08em}
+  .product-rollover .plate-title{line-height:1.15}
+  .product-rollover .plate-author{font-size:10px;line-height:1.2;margin-top:5px}
 }
-@media(max-width:360px){.book-rollover .plate-author{-webkit-line-clamp:1}}
+@media(max-width:360px){.product-rollover .plate-author{-webkit-line-clamp:1}}
 /* The overlay tracks the 4:5 card photograph, independently of title length. */
 .product-gallery{position:relative;min-width:0}
 .photo-overlay{position:absolute;inset:0 0 auto;aspect-ratio:4/5;pointer-events:none}

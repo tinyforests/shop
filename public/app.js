@@ -97,7 +97,7 @@ function media(p,photos,detail=false,index=0){
   const mediaClass=detail?'detail-media':'product-media';
   if(photos.length){
     const alt=photos.length>1?`${p.name}, photo ${index+1} of ${photos.length}`:p.name;
-    const rollover=!detail&&p.category==='books'?typeArt(p,'book-rollover',true):'';
+    const rollover=!detail&&['books','objects','tools'].includes(p.category)?typeArt(p,'product-rollover',true):'';
     return `<div class="${mediaClass}">${coverFrame(p,photos[index],`<img src="${esc(photos[index])}" alt="${esc(alt)}" loading="${detail?'eager':'lazy'}">`)}${rollover}${detail&&photos.length>1?photoControls(p,photos,index):''}</div>`;
   }
   return typeArt(p,mediaClass);
@@ -108,7 +108,7 @@ function typeArt(p,mediaClass,decorative=false){
 }
 function wireGallery(host,p,photos,index=0){
   const image=host.querySelector('img'),position=host.querySelector('.photo-position');
-  const rollover=host.querySelector('.book-rollover');
+  const rollover=host.querySelector('.product-rollover');
   // Let the keyboard user see each photo while keeping focus on the opener.
   if(rollover)rollover.closest('[data-product]').addEventListener('blur',()=>{rollover.hidden=false});
   function move(step){
