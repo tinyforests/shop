@@ -39,8 +39,13 @@
 @media(max-width:760px){.hero-controls{padding:38px 14px 14px}.hero-position{padding:0 4px}}
 
 .hero-copy .eyebrow{font:14px/1.45 var(--sans);text-transform:none;letter-spacing:normal}
-.product-bottom,.bag-item .price,.detail-price,.detail-meta>p:first-child,.qty-control,.totals-row>span:last-child,.results-toolbar [role=status],#loadedCount{font-family:var(--mono);font-variant-numeric:tabular-nums}
-.detail-price small{font-family:var(--sans)}
+.product-bottom,.bag-item .price,.checkout-lines .price,.detail-price,.detail-meta>p:first-child,.qty-control,.totals-row>span:last-child,.results-toolbar [role=status],#loadedCount{font-family:var(--mono);font-variant-numeric:tabular-nums}
+.product-bottom{flex-wrap:wrap;row-gap:4px}
+.unit-price{display:flex;align-items:baseline;flex-wrap:wrap;gap:2px 14px;line-height:1.4}
+.product-bottom .unit-price{flex-direction:column;align-items:flex-start}
+.price-ex{color:var(--muted);font-size:max(12px,.875em)}
+.checkout-lines .price,.line-total{display:block;margin-top:3px}
+.line-total + .unit-price{margin-top:2px;font-size:13px}
 .hero-texts{display:grid;max-width:100%;margin:0 0 27px}
 .hero-text{grid-area:1/1;min-width:0;opacity:0;visibility:hidden}
 .hero-text.is-active{opacity:1;visibility:visible;transition:opacity .45s ease}
