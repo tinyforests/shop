@@ -126,7 +126,7 @@
 .policy-page{max-width:780px;margin:0 auto;padding:40px 24px 72px}.policy-home{display:inline-block;margin-bottom:64px;font:500 20px var(--serif)}.policy-page h1{font:400 clamp(36px,6vw,58px)/1.12 var(--serif);letter-spacing:-1px;margin:16px 0 48px}.policy-page section{border-top:1px solid var(--line);padding:24px 0}.policy-page h2{font:400 28px/1.2 var(--serif);margin:0 0 16px}.policy-page h3{font:500 19px var(--serif);margin:24px 0 12px}.policy-page p{line-height:1.7;margin:12px 0}.policy-page a{text-decoration:underline;text-underline-offset:3px}.policy-contact{padding-top:24px;border-top:1px solid var(--line)}.footer-line>div{flex-wrap:wrap}
 
 /* Signal accents. Keep link text dark on paper. Ink on signal is 4.88:1. */
-a:not(.button):hover,.text-button:hover,.filters button:hover,.product-card:hover .product-name{
+a:not(.button,.product-card):hover,.text-button:hover,.filters button:hover,.product-card:hover .product-name{
   text-decoration:underline 2px var(--signal);text-underline-offset:.28em
 }
 .hero-copy .button.dark:hover,.button:is(.dark,.outline):hover,.bag-button:hover,

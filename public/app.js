@@ -5,7 +5,8 @@ const config=window.STORE_CONFIG||{mode:'preview',apiUrl:''};
 const money=c=>new Intl.NumberFormat('en-AU',{style:'currency',currency:'AUD',maximumFractionDigits:c%100?2:0}).format(c/100);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const labels={books:'Books',objects:'Objects',tools:'Tools',studio:'Studio goods'};
-let products=[],category='all',query='',sort='recent',limit=24,cart=[],fulfilment='pickup',ready=false,taxConfirmed=false,squareCard=null,squareConfig=null,toastTimer,paymentBusy=false,statusBusy=false,checkoutSnapshot=null;
+const pageSize=24,storeTitle=document.title;
+let products=[],category='all',query='',sort='recent',start=0,limit=pageSize,cart=[],fulfilment='pickup',ready=false,taxConfirmed=false,squareCard=null,squareConfig=null,toastTimer,paymentBusy=false,statusBusy=false,checkoutSnapshot=null;
 let receiptState=null; // Page memory only; never save this bearer URL to browser storage.
 const attempts=createAttemptStore({getItem:key=>localStorage.getItem(key),setItem:(key,value)=>localStorage.setItem(key,value),removeItem:key=>localStorage.removeItem(key)});
 function syncSavedCart(){try{const saved=JSON.parse(localStorage.getItem('gs-store-bag-v1')||'[]');cart=Array.isArray(saved)?saved:[];}catch{cart=[]}}
@@ -24,11 +25,55 @@ document.addEventListener('click',e=>{
 $('year').textContent=new Date().getFullYear();
 $('openDelivery').onclick=()=>$('deliveryDialog').showModal();
 $('openBag').onclick=()=>{if(hasPaymentAttempt()){showRecovery();return;}renderBag();$('bagDialog').showModal()};
-$('search').oninput=e=>{query=e.target.value;limit=24;renderProducts()};
-$('sort').onchange=e=>{sort=e.target.value;limit=24;renderProducts()};
-$('loadMore').onclick=()=>{limit+=24;renderProducts()};
+$('search').oninput=e=>{query=e.target.value;resetGrid()};
+$('sort').onchange=e=>{sort=e.target.value;resetGrid()};
 $('clearSearch').onclick=()=>{query='';$('search').value='';setCategory('all')};
-function setCategory(value){category=value;limit=24;document.querySelectorAll('[data-filter]').forEach(b=>{const selected=b.dataset.filter===value;b.classList.toggle('selected',selected);b.setAttribute('aria-pressed',selected)});renderProducts()}
+function setCategory(value){category=value;document.querySelectorAll('[data-filter]').forEach(b=>{const selected=b.dataset.filter===value;b.classList.toggle('selected',selected);b.setAttribute('aria-pressed',selected)});resetGrid()}
+function resetGrid(){
+  if(start){
+    const url=new URL(location.href);
+    url.searchParams.delete('page');
+    history.replaceState(history.state,'',url);
+  }
+  start=0;limit=pageSize;renderProducts();
+}
+const pageLink=page=>page>1?`?page=${page}#collection`:'./#collection';
+const productLink=p=>'?product='+encodeURIComponent(p.id);
+const newTab=e=>e.metaKey||e.ctrlKey||e.shiftKey||e.altKey||e.button>0;
+
+// Direct page links show one batch. An ordinary click keeps the shopper's
+// place and expands the same grid. Filtered searches stay local.
+function renderPagination(count){
+  const earlier=$('earlierPage');
+  earlier.hidden=start===0;
+  if(start)earlier.href=pageLink(start/pageSize);
+  const end=Math.min(limit,count);
+  $('loadedCount').textContent=count?`Showing ${start?start+1+'–':''}${end} of ${count}`:'';
+  const canLink=category==='all'&&!query&&sort==='recent';
+  let more=$('loadMore');
+  if(canLink!==(more.tagName==='A')){
+    const control=document.createElement(canLink?'a':'button');
+    control.id=more.id;control.className=more.className;control.textContent=more.textContent;
+    more.replaceWith(control);more=control;
+  }
+  more.hidden=end===count;
+  if(canLink&&!more.hidden)more.href=pageLink(limit/pageSize+1);
+  else more.removeAttribute('href');
+  more.onclick=e=>{
+    if(canLink&&newTab(e))return;
+    e.preventDefault();limit+=pageSize;renderProducts();
+  };
+}
+function openCollection(){
+  const params=new URLSearchParams(location.search);
+  const page=Number(params.get('page'));
+  if(Number.isInteger(page)&&page>1&&page<=Math.ceil(products.length/pageSize)){
+    start=(page-1)*pageSize;limit=start+pageSize;
+  }
+  renderProducts();
+  if(hasPaymentAttempt()){showRecovery();checkPaymentStatus();return;}
+  if(params.has('product'))openProduct(params.get('product'));
+}
 function titleParts(p){const split=p.name.split(' — ');return {title:split[0],author:split.slice(1).join(' — ')}}
 function safeImage(url){
   if(typeof url!=='string'||!url.trim())return '';
@@ -153,22 +198,32 @@ function linePrice(cents,quantity){
 }
 function stockText(p){return p.stock===null?'Availability to confirm':p.stock===0?'Currently unavailable':p.stock===1?'One available':`${p.stock} available`}
 function renderProducts(){const visible=visibleProducts(products,category,query,sort);$('resultCount').textContent=`${visible.length} ${visible.length===1?'thing':'things'}${category!=='all'?` · ${labels[category]}`:''}`;
-  const cards=visible.slice(0,limit).map(p=>({p,photos:productImages(p)}));
+  const cards=visible.slice(start,limit).map(p=>({p,photos:productImages(p)}));
   const grid=$('productGrid');
   grid.innerHTML=cards.map(({p,photos})=>{
     const priceLabel=money(p.price_cents)+(taxConfirmed?` including GST, ${priceExGst(p.price_cents)} excluding GST`:'');
-    const card=`<button class="product-card" data-product="${esc(p.id)}" aria-label="View ${esc(p.name)}, ${priceLabel}">${media(p,photos)}<span class="product-info"><span class="product-category">${esc(labels[p.category]||'Studio')}</span><span class="product-name">${esc(p.name)}</span><span class="product-bottom">${unitPrice(p.price_cents)}<span class="availability">${stockText(p)}</span></span></span></button>`;
+    const card=`<a class="product-card" href="${esc(productLink(p))}" data-product="${esc(p.id)}" aria-haspopup="dialog" aria-label="View ${esc(p.name)}, ${priceLabel}">${media(p,photos)}<span class="product-info"><span class="product-category">${esc(labels[p.category]||'Studio')}</span><span class="product-name">${esc(p.name)}</span><span class="product-bottom">${unitPrice(p.price_cents)}<span class="availability">${stockText(p)}</span></span></span></a>`;
     // Keep the product opener and the gallery buttons as separate focus targets.
     return photos.length>1?`<div class="product-gallery">${card}<div class="photo-overlay">${photoControls(p,photos,0)}</div></div>`:card;
   }).join('');
-  $('emptyState').hidden=visible.length>0;$('loadMore').hidden=visible.length<=limit;$('loadedCount').textContent=visible.length?`Showing ${Math.min(limit,visible.length)} of ${visible.length}`:'';
-  grid.querySelectorAll('[data-product]').forEach((button,i)=>{
+  $('emptyState').hidden=visible.length>0;
+  renderPagination(visible.length);
+  grid.querySelectorAll('[data-product]').forEach((link,i)=>{
     const {p,photos}=cards[i];
-    const current=photos.length>1?wireGallery(button.closest('.product-gallery'),p,photos):()=>0;
-    button.onclick=()=>openProduct(p.id,current());
+    const current=photos.length>1?wireGallery(link.closest('.product-gallery'),p,photos):()=>0;
+    link.onclick=e=>{if(newTab(e))return;e.preventDefault();openProduct(p.id,current())};
   });
 }
 function openProduct(id,initial=0){const p=products.find(p=>p.id===id);if(!p)return;
+  const back=new URL(location.href);
+  back.searchParams.delete('product');
+  $('productDialog').onclose=()=>{
+    if($('productDialog').open)return;
+    document.title=storeTitle;
+    history.replaceState(history.state,'',back);
+  };
+  document.title=p.name+' — Gardener & Son';
+  history.replaceState(history.state,'',productLink(p));
   const photos=productImages(p),index=initial<photos.length?initial:0;
   const available=Number.isInteger(p.stock)&&p.stock>0;const subject=encodeURIComponent(`Store enquiry: ${p.name}`);
   $('productDetail').innerHTML=`<div class="detail-grid">${media(p,photos,true,index)}<div class="detail-copy"><p class="eyebrow">${esc(labels[p.category])}</p><h2 id="productTitle">${esc(p.name)}</h2><p class="detail-price">${unitPrice(p.price_cents,{aud:true})}</p>${p.description?`<p class="detail-description">${esc(p.description)}</p>`:''}<div class="detail-meta"><p>${stockText(p)}</p><p>${p.postable?'Collect at Auburn or add $22 postage per order within Australia, including GST.':'Collection from Auburn Village.'}</p>${p.sku?`<p>Studio reference ${esc(p.sku)}</p>`:''}</div>${available?'<button class="button dark" id="addToBag">Add to bag</button>':`<a class="button outline" href="mailto:hello@gardenerandson.com?subject=${subject}">Enquire about this item</a>`}<p class="detail-note">${photos.length?'':'Photograph to follow. '}${ready?'Availability is confirmed at checkout.':'Checkout is temporarily unavailable. You can still enquire about this item.'}</p></div></div>`;
@@ -347,5 +402,5 @@ async function pay(e){
     const check=$('checkPayment');if(check)check.disabled=statusBusy;
   }
 }
-async function load(){try{const response=await fetch(config.apiUrl?`${config.apiUrl}/catalog`:'catalog.json',{cache:'no-store'});if(!response.ok)throw Error('Catalogue unavailable');const data=await response.json();products=data.products.filter(p=>p.id&&p.name&&Number.isSafeInteger(p.price_cents)&&p.price_cents>=0);taxConfirmed=data.prices_include_gst===true&&data.gst_rate_percent===10&&data.shipping_cents===2200;ready=config.mode==='live'&&data.commerce_enabled===true&&!!config.apiUrl&&taxConfirmed;$('previewBanner').hidden=ready;$('pricesTaxNote').hidden=!taxConfirmed;syncSavedCart();persistCart();renderProducts();if(hasPaymentAttempt()){showRecovery();checkPaymentStatus();}}catch{ready=false;$('previewBanner').hidden=false;$('resultCount').textContent='The collection could not be loaded.';$('productGrid').innerHTML='<p>Please refresh, or contact hello@gardenerandson.com for help.</p>';if(hasPaymentAttempt())showRecovery();}}
+async function load(){try{const response=await fetch(config.apiUrl?`${config.apiUrl}/catalog`:'catalog.json',{cache:'no-store'});if(!response.ok)throw Error('Catalogue unavailable');const data=await response.json();products=data.products.filter(p=>p.id&&p.name&&Number.isSafeInteger(p.price_cents)&&p.price_cents>=0);taxConfirmed=data.prices_include_gst===true&&data.gst_rate_percent===10&&data.shipping_cents===2200;ready=config.mode==='live'&&data.commerce_enabled===true&&!!config.apiUrl&&taxConfirmed;$('previewBanner').hidden=ready;$('pricesTaxNote').hidden=!taxConfirmed;syncSavedCart();persistCart();openCollection();}catch{ready=false;$('previewBanner').hidden=false;$('resultCount').textContent='The collection could not be loaded.';$('productGrid').innerHTML='<p>Please refresh, or contact hello@gardenerandson.com for help.</p>';if(hasPaymentAttempt())showRecovery();}}
 load();
